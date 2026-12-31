@@ -1,0 +1,60 @@
+# Hack Code
+
+A lightweight, responsive code editor for Hack Clubbers. The browser editor works on phones, tablets, Windows, and macOS. The Node.js server also hosts account projects and the Hackatime integration.
+
+## Run locally
+
+Use Node.js 20 or newer.
+
+```sh
+npm start
+```
+
+Open http://localhost:4173 for the landing page and http://localhost:4173/editor/ for the editor. The checked-in browser assets work without installing build dependencies. For development, run `npm ci` and `npm run build` to regenerate the language assets.
+
+## Editing and publishing
+
+- Create, rename, delete, import, and download files and folders. Folder imports preserve paths and support text and binary files.
+- The language catalog contains 596 language and file-format entries. Common languages use a small Prism bundle. Additional TextMate grammars load only when needed. The JavaScript regex engine can fall back to plain text for unsupported grammar patterns. Very large files also use plain text to keep editing responsive.
+- Guest projects are saved in browser storage. Signed-in projects sync to the server across devices. Export a `.hackcode.json` backup to transfer a guest project.
+- Publish a file, folder, or project to an existing GitHub branch. The dialog accepts a GitHub token with repository contents access for that request. Published paths remain relative to the project, optionally under a destination folder. Existing files at those paths are updated, and other repository files are preserved. Empty folders cannot be represented in Git.
+- The editor does not execute code. Cloud projects allow 500 files, 600 KiB per file, and 3 MiB total.
+
+## Hack Club and Hackatime
+
+Copy `.env.example` to `.env` and configure the Hack Club Auth and Hackatime app credentials. Set `APP_ORIGIN` to the exact public origin. Register these callback paths with the respective OAuth apps.
+
+- `/auth/hackclub/callback`
+- `/auth/hackatime/callback`
+
+Hackatime requires the `read` and approved `api_keys` scopes. Sign in with Hack Club, then connect Hackatime in the editor. Heartbeats include project and file metadata, never source contents.
+
+Keep `DATA_DIR` on persistent storage. Back up that directory to retain account projects and integration data. The server loads `.env` at startup.
+
+## Nest deployment
+
+Nest runs the Node server as a normal Linux process. Set `HOST=0.0.0.0`, the desired `PORT`, the public HTTPS `APP_ORIGIN`, and a persistent `DATA_DIR` in the server's environment. Add the domain and target port in the Nest dashboard. A systemd service can run the app continuously.
+
+```sh
+npm run sync:nest -- hc50 --restart
+```
+
+The sync command copies the runtime files and available downloads to `~/hack-code`, first backing up the existing app directory on Nest. It leaves the server's `.env` and data in place. The restart option uses the existing `hack-code.service` unit. SSH and tar are required on the local machine, and tar is required on Nest.
+
+Nest guides cover [Quickstart](https://guides.hackclub.app/index.php/Quickstart), [Dashboard](https://guides.hackclub.app/index.php/Dashboard), [Systemd](https://guides.hackclub.app/index.php/Systemd), [Limitations](https://guides.hackclub.app/index.php/Limitations), [Docker](https://guides.hackclub.app/index.php/Docker), and [PM2](https://guides.hackclub.app/index.php/PM2).
+
+## Native apps
+
+The native apps open the hosted editor at `https://hack-code.hc50.hackclub.app/` using the platform web view. They require a connection to that service.
+
+- Windows 64-bit uses the WebView2 Runtime. Build with `powershell -File scripts/build-windows.ps1`.
+- macOS 12+ uses WebKit. Build the universal DMG on macOS with `sh scripts/build-macos.sh`.
+- Android 8+ uses Android WebView. With Java 17, Gradle 8.9, and Android SDK 35, run `gradle -p native/android assembleDebug` and copy the APK to `downloads/HackCode-Android.apk`.
+
+The native builds workflow can build all three platforms on GitHub Actions. Copy the resulting artifacts into `downloads/` using the filenames in the workflow and sync to Nest. The landing page shows a download when its file is present. The included Windows executable is unsigned, and the Android workflow produces a development-signed APK. macOS distribution may require signing and notarization.
+
+## Checks and credits
+
+Run `npm test` for server tests and `node scripts/smoke-browser.js` for browser checks with Microsoft Edge installed. Set `BROWSER_CHANNEL` to another Playwright Chromium channel if needed.
+
+Language assets use [Prism](https://prismjs.com/), [Starry Night](https://github.com/wooorm/starry-night), [Shiki](https://shiki.style/), [Devicon](https://devicon.dev/), and [VSCode Icons](https://github.com/vscode-icons/vscode-icons). License notices are included with the bundled assets.

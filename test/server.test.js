@@ -58,7 +58,7 @@ test("landing page, editor shell, and brand icon are served", async () => {
   const landing = await fetch(`${origin}/`);
   assert.equal(landing.status, 200);
   const landingMarkup = await landing.text();
-  assert.match(landingMarkup, /Make something/);
+  assert.match(landingMarkup, /Code from anywhere/);
   assert.match(landingMarkup, /href="\/auth\/hackclub" data-editor-link/);
   assert.match(landingMarkup, /Bring the whole folder/);
 
@@ -93,6 +93,7 @@ test("landing page, editor shell, and brand icon are served", async () => {
   assert.equal(DEPLOY_FILES.includes("icon.svg"), true);
   assert.equal(DEPLOY_FILES.includes("landing.html"), true);
   assert.equal(DEPLOY_FILES.includes("landing.css"), true);
+  assert.equal(DEPLOY_FILES.includes("assets/landing/ribbon.webp"), true);
   assert.equal(DEPLOY_FILES.includes("assets/languages/javascript.svg"), true);
   assert.equal(DEPLOY_FILES.includes("assets/languages/DEVICON-LICENSE.txt"), true);
 });

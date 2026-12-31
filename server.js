@@ -12,6 +12,7 @@ const STATIC_FILES = new Map([
   ["/", ["landing.html", "text/html; charset=utf-8"]],
   ["/landing.css", ["landing.css", "text/css; charset=utf-8"]],
   ["/landing.js", ["landing.js", "text/javascript; charset=utf-8"]],
+  ["/assets/landing/ribbon.webp", ["assets/landing/ribbon.webp", "image/webp"]],
   ["/editor", ["index.html", "text/html; charset=utf-8"]],
   ["/editor/", ["index.html", "text/html; charset=utf-8"]],
   ["/index.html", ["index.html", "text/html; charset=utf-8"]],

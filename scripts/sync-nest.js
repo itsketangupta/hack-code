@@ -21,6 +21,7 @@ const APP_FILES = [
   "landing.css",
   "landing.html",
   "landing.js",
+  "assets/landing/ribbon.webp",
   "manifest.json",
   "package.json",
   "README.md",

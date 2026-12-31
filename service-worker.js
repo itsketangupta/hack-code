@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "hack-code-shell-v16";
+const CACHE_NAME = "hack-code-shell-v17";
 const LANGUAGE_ICON_NAMES = [
   "bash", "c", "cplusplus", "csharp", "css3", "dart", "docker", "file", "figma", "git", "github", "go",
   "html5", "image", "java", "javascript", "json", "kotlin", "markdown", "mongodb", "nodejs", "php", "python",
@@ -8,7 +8,7 @@ const LANGUAGE_ICON_NAMES = [
 ];
 const APP_SHELL = [
   "/", "/landing.css", "/landing.js", "/styles.css", "/app.js", "/languages.js", "/highlight.js", "/manifest.json", "/icon.svg",
-  "/syntax-colors.css",
+  "/syntax-colors.css", "/assets/landing/ribbon.webp",
   ...LANGUAGE_ICON_NAMES.map((name) => `/assets/languages/${name}.svg`)
 ];
 

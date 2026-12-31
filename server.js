@@ -29,6 +29,8 @@ const STATIC_FILES = new Map([
   ["/styles.css", ["styles.css", "text/css; charset=utf-8"]],
   ["/error-page.css", ["error-page.css", "text/css; charset=utf-8"]],
   ["/tools-panel.css", ["tools-panel.css", "text/css; charset=utf-8"]],
+  ["/language-tools.css", ["language-tools.css", "text/css; charset=utf-8"]],
+  ["/language-tools.js", ["language-tools.js", "text/javascript; charset=utf-8"]],
   ["/tools-panel.js", ["tools-panel.js", "text/javascript; charset=utf-8"]],
   ["/workspace.css", ["workspace.css", "text/css; charset=utf-8"]],
   ["/workspace-ui.js", ["workspace-ui.js", "text/javascript; charset=utf-8"]],
@@ -659,9 +661,12 @@ function createServer(options = {}) {
   }
 
   async function serveStatic(pathname, res) {
+    const runtimeFile = pathname.match(/^\/language-runtime\/([a-zA-Z0-9_-]+\.(?:js|json))$/);
+    const runtimeItem = runtimeFile ? ["language-runtime/" + runtimeFile[1],
+      runtimeFile[1].endsWith(".json") ? "application/json" : "text/javascript; charset=utf-8"] : null;
     const languageIcon = pathname.match(/^\/assets\/languages\/([a-z0-9-]+\.svg)$/i);
     const syntaxFile = pathname.match(/^\/syntax\/(g-\d+\.js)$/);
-    const item = STATIC_FILES.get(pathname) || (syntaxFile ? [`syntax/${syntaxFile[1]}`, "text/javascript; charset=utf-8"] : null) || (languageIcon
+    const item = STATIC_FILES.get(pathname) || runtimeItem || (syntaxFile ? [`syntax/${syntaxFile[1]}`, "text/javascript; charset=utf-8"] : null) || (languageIcon
       ? [`assets/languages/${languageIcon[1]}`, "image/svg+xml; charset=utf-8"]
       : null);
     if (!item) throw new HttpError(404, "Not found.");
@@ -927,7 +932,7 @@ function createServer(options = {}) {
     if (req.method === "GET" && ["/editor", "/editor/", "/index.html"].includes(pathname) && !getSession(req)?.user) {
       return redirect(res, url.searchParams.get("app") === "1" ? "/auth/hackclub" : "/");
     }
-    if (req.method === "GET" && (STATIC_FILES.has(pathname) || /^\/assets\/languages\/[a-z0-9-]+\.svg$/i.test(pathname) || /^\/syntax\/g-\d+\.js$/.test(pathname))) {
+    if (req.method === "GET" && (STATIC_FILES.has(pathname) || /^\/language-runtime\/[a-zA-Z0-9_-]+\.(?:js|json)$/.test(pathname) || /^\/assets\/languages\/[a-z0-9-]+\.svg$/i.test(pathname) || /^\/syntax\/g-\d+\.js$/.test(pathname))) {
       return serveStatic(pathname, res);
     }
     throw new HttpError(404, "Not found.");

@@ -61,6 +61,7 @@ Your project is saved on this device. Export a backup to move it.
   const collapsedFolders = new Set();
   let activeFolder = "";
   let workspaceUI;
+  let languageTools;
   let toolsPanel;
   let activeName = null;
   let dirty = false;
@@ -636,6 +637,7 @@ Your project is saved on this device. Export a backup to move it.
       .forEach((file) => renderFile(file, 0));
     updateProjectLabels();
     workspaceUI?.refresh();
+    languageTools?.refresh();
     toolsPanel?.refresh();
   }
 
@@ -1327,8 +1329,25 @@ Your project is saved on this device. Export a backup to move it.
     }
   }
 
+  let quickEditorOffset = 0;
+  async function showTypeInformation() {
+    if (!activeName || !/\.(?:[cm]?[jt]sx?)$/i.test(activeName)) {
+      showToast("Type information is available for JavaScript and TypeScript.");
+      return;
+    }
+    try {
+      const result = await languageTools.request("hover", activeName, quickEditorOffset);
+      if (!result.length) { showToast("No type information at the cursor."); return; }
+      $("#type-info-content").textContent = result[0].text + (result[0].documentation ? "\n\n" + result[0].documentation : "");
+      $("#type-info-dialog").showModal();
+    } catch { showToast("Type information is unavailable."); }
+  }
+  $("#type-info-close").addEventListener("click", () => $("#type-info-dialog").close());
+
   function quickCommands() {
     const commands = [
+      ["Show type information", showTypeInformation],
+      ["Download project ZIP", () => toolsPanel?.downloadZip()],
       ["New file", () => $("#new-file-button").click()],
       ["New folder", () => $("#new-folder-button").click()],
       ["Open file", () => openQuick("files")],
@@ -1500,6 +1519,7 @@ Your project is saved on this device. Export a backup to move it.
   }
 
   function openQuick(mode) {
+    quickEditorOffset = editor.selectionStart;
     quickMode = mode;
     if (mode === "definition" || mode === "references") {
       const word = wordAtCursor().word;
@@ -1932,6 +1952,7 @@ Your project is saved on this device. Export a backup to move it.
 
   const suggestionBox = $("#suggestions");
   let suggestions = [];
+  let suggestionVersion = 0;
   let suggestionIndex = 0;
   let suggestionWord = null;
   const commonWords = ("async await break case catch class const continue default else export extends false finally for " +
@@ -1939,6 +1960,7 @@ Your project is saved on this device. Export a backup to move it.
     "type undefined var while yield def elif except lambda None pass print self str int list dict").split(" ");
 
   function hideSuggestions() {
+    suggestionVersion++;
     suggestionBox.hidden = true;
     suggestions = [];
     suggestionWord = null;
@@ -1949,13 +1971,30 @@ Your project is saved on this device. Export a backup to move it.
     if (!force && editor.value.length > 100000) return hideSuggestions();
     const end = editor.selectionStart;
     let start = end;
-    while (start > 0 && /[\w$]/.test(editor.value[start - 1])) start--;
+    const webMode = /\.(?:css|scss|less|html?)$/i.test(activeName);
+    while (start > 0 && (webMode ? /[\w$-]/ : /[\w$]/).test(editor.value[start - 1])) start--;
     const prefix = editor.value.slice(start, end);
-    if (!force && prefix.length < 2) return hideSuggestions();
+    const afterDot = start > 0 && editor.value[start - 1] === ".";
+    if (!force && prefix.length < 2 && !afterDot) return hideSuggestions();
+    const version = ++suggestionVersion;
+    const source = editor.value;
+    const name = activeName;
+    if (languageTools?.supported(name)) {
+      languageTools.request("completions", name, end).then((items) => {
+        if (version !== suggestionVersion || activeName !== name || editor.value !== source || editor.selectionStart !== end) return;
+        const matches = items.filter((word) => word !== prefix && word.toLowerCase().startsWith(prefix.toLowerCase())).slice(0, 20);
+        if (matches.length) renderSuggestions(matches, start, end);
+      }).catch(() => {});
+    }
     const words = new Set(commonWords);
     for (const word of editor.value.match(/[A-Za-z_$][\w$]*/g) || []) words.add(word);
-    suggestions = [...words].filter((word) => word !== prefix && word.toLowerCase().startsWith(prefix.toLowerCase())).slice(0, 12);
-    if (!suggestions.length) return hideSuggestions();
+    const matches = [...words].filter((word) => word !== prefix && word.toLowerCase().startsWith(prefix.toLowerCase())).slice(0, 12);
+    if (matches.length) renderSuggestions(matches, start, end);
+    else suggestionBox.hidden = true;
+  }
+
+  function renderSuggestions(items, start, end) {
+    suggestions = items;
     suggestionWord = { start, end };
     suggestionIndex = 0;
     suggestionBox.replaceChildren();
@@ -2073,6 +2112,7 @@ Your project is saved on this device. Export a backup to move it.
     autosaveTimer = setTimeout(() => {
       if (dirty) saveProject();
     }, 650);
+    languageTools?.refresh();
     queueActivity(activeName, editor.value);
   }
 
@@ -2274,7 +2314,7 @@ Your project is saved on this device. Export a backup to move it.
   editor.addEventListener("input", (event) => {
     if (!multipleEditing && multiRanges.length) clearMulti();
     changedEditor(event.inputType);
-    if (!multipleEditing && event.inputType === "insertText" && event.data && /[\w$]$/.test(event.data)) showSuggestions();
+    if (!multipleEditing && event.inputType === "insertText" && event.data && /[\w$.<:-]$/.test(event.data)) showSuggestions();
     else hideSuggestions();
   });
   editor.addEventListener("scroll", () => {
@@ -2284,7 +2324,7 @@ Your project is saved on this device. Export a backup to move it.
   });
   editor.addEventListener("click", () => { clearMulti(); hideSuggestions(); updateCursor(); });
   editor.addEventListener("keyup", updateCursor);
-  editor.addEventListener("blur", () => setTimeout(hideSuggestions, 120));
+  editor.addEventListener("blur", () => setTimeout(() => { if (document.activeElement !== editor && !suggestionBox.contains(document.activeElement)) hideSuggestions(); }, 120));
   editor.addEventListener("keydown", (event) => {
     if (event.isComposing) return;
     const mod = event.ctrlKey || event.metaKey;
@@ -2355,7 +2395,12 @@ Your project is saved on this device. Export a backup to move it.
     }
   });
   document.addEventListener("keydown", (event) => {
-    if (quickDialog.open) return;
+    if (quickDialog.open || $("#type-info-dialog").open) return;
+    if (event.key === "F8") {
+      event.preventDefault();
+      toolsPanel?.navigateProblem(event.shiftKey ? -1 : 1);
+      return;
+    }
     const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
     const mod = isMac ? event.metaKey : event.ctrlKey;
     if (event.altKey && event.shiftKey && event.key.toLowerCase() === "f" && activeName) {
@@ -2367,7 +2412,12 @@ Your project is saved on this device. Export a backup to move it.
       openQuick("commands");
     } else if (event.key === "F12" && activeName && document.activeElement === editor) {
       event.preventDefault();
-      openQuick(event.shiftKey ? "references" : "definition");
+      if (!event.shiftKey && languageTools?.supported(activeName)) {
+        languageTools.request("definitions", activeName, editor.selectionStart).then((items) => {
+          if (items.length) revealMatch(items[0].name, items[0].start, items[0].length);
+          else openQuick("definition");
+        }).catch(() => openQuick("definition"));
+      } else openQuick(event.shiftKey ? "references" : "definition");
     } else if (mod && activeName && event.key === "\\") {
       event.preventDefault();
       event.stopPropagation();
@@ -2460,13 +2510,21 @@ Your project is saved on this device. Export a backup to move it.
     finally { button.disabled = false; }
   });
 
+  languageTools = window.HackLanguageTools.init({
+    getState: () => ({
+      active: activeName,
+      files: project.files.map((file) => file.name === activeName && !editor.hidden
+        ? { ...file, content: editor.value } : file)
+    }),
+    onProblems: (name, problems) => toolsPanel?.setProblems(name, problems)
+  });
   toolsPanel = window.HackToolsPanel.init({
     getState: () => ({
       id: activeProjectId || project.name, name: project.name, active: activeName, folders: project.folders,
       files: project.files.map((file) => file.name === activeName && !editor.hidden
         ? { ...file, content: editor.value } : file)
     }),
-    openFile: selectFile
+    openFile: selectFile, revealMatch
   });
   workspaceUI = window.HackWorkspaceUI.init({
     getState: () => ({

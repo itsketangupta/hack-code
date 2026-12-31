@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  function init({ getState, openFile }) {
+  function init({ getState, openFile, revealMatch }) {
     const find = (selector) => document.querySelector(selector);
     const panel = find("#tools-panel");
     const previewButton = find("#open-preview");
@@ -24,16 +24,110 @@
     let historyIndex = 0;
     let timer = 0;
     let expanded = false;
+    let worker = null;
+    const stopButton = find("#terminal-stop");
+    const stdin = find("#terminal-stdin");
+    const inputToggle = find("#terminal-input-toggle");
+    const problemsView = find("#tools-problems");
+    const problemsButton = find("#problems-button");
+    let currentProblems = [], problemFile = "", problemIndex = -1;
 
     function write(line, kind = "") {
       const row = document.createElement("div");
       row.className = "terminal-line" + (kind ? " " + kind : "");
-      row.textContent = line;
+      row.textContent = String(line).slice(0, 12000);
       output.append(row);
+      while (output.childElementCount > 2000) output.firstElementChild.remove();
       output.scrollTop = output.scrollHeight;
     }
 
+    function stopProgram() {
+      if (!worker) return;
+      worker.terminate();
+      worker = null;
+      stopButton.hidden = true;
+      write("Program stopped.", "muted");
+    }
+    function runProgram(language, name) {
+      const state = getState();
+      const file = state.files.find((item) => item.name === name && item.encoding !== "base64");
+      if (!file) { write("File not found: " + (name || ""), "error"); return; }
+      if (worker) stopProgram();
+      try {
+        const running = new Worker("/language-runtime/program.js", { type: "module" });
+        worker = running;
+        stopButton.hidden = false;
+        write("Running " + name + "?", "muted");
+        running.onmessage = ({ data }) => {
+          if (worker !== running) return;
+          if (data.type === "done") {
+            write("Process exited with code " + data.code + ".", "muted");
+            running.terminate(); worker = null; stopButton.hidden = true;
+          } else write(data.text || "", data.type === "stderr" ? "error" : "");
+        };
+        running.onerror = (event) => {
+          if (worker !== running) return;
+          write("Runtime error: " + (event.message || "Unable to start runtime."), "error");
+          running.terminate(); worker = null; stopButton.hidden = true;
+        };
+        running.postMessage({ type: "run", language, name, code: file.content, files: state.files, stdin: stdin.value });
+      } catch (error) { write(String(error.message || error), "error"); }
+    }
+    async function downloadZip() {
+      try {
+        const { zipSync, strToU8 } = await import("/language-runtime/zip.js");
+        const state = getState();
+        const entries = Object.create(null);
+        for (const folder of state.folders || []) entries[folder + "/"] = new Uint8Array();
+        for (const file of state.files) {
+          entries[file.name] = file.encoding === "base64"
+            ? Uint8Array.from(atob(file.content), (char) => char.charCodeAt(0)) : strToU8(file.content);
+        }
+        const blob = new Blob([zipSync(entries, { level: 6 })], { type: "application/zip" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = (state.name || "project").replace(/[^a-zA-Z0-9_.-]+/g, "-") + ".zip";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (error) { write("Could not download ZIP: " + (error.message || error), "error"); }
+    }
+    function runFile(name = getState().active) {
+      show("terminal");
+      const ext = (name || "").split(".").pop().toLowerCase();
+      if (ext === "py") runProgram("python", name);
+      else if (["js", "ts", "mjs", "cjs"].includes(ext)) runProgram("javascript", name);
+      else if (ext === "lua") runProgram("lua", name);
+      else write("Run supports Python, JavaScript, TypeScript and Lua.", "error");
+    }
+    function navigateProblem(direction) {
+      if (!currentProblems.length) { show("problems"); return; }
+      problemIndex = (problemIndex + direction + currentProblems.length) % currentProblems.length;
+      const problem = currentProblems[problemIndex];
+      revealMatch(problemFile, problem.start, problem.length);
+    }
+    function setProblems(name, problems) {
+      if (problemFile !== name) problemIndex = -1;
+      problemFile = name;
+      currentProblems = problems;
+      if (problemIndex >= problems.length) problemIndex = -1;
+      problemsButton.textContent = "Problems " + problems.length;
+      problemsButton.classList.toggle("has-errors", problems.length > 0);
+      problemsView.replaceChildren();
+      if (!problems.length) { problemsView.textContent = "No problems in the current file."; return; }
+      for (const problem of problems) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "problem-item";
+        const mark = document.createElement("span");
+        mark.className = "problem-mark"; mark.textContent = "?";
+        button.append(mark, problem.message + " ? " + name + ":" + problem.line + ":" + problem.column);
+        button.addEventListener("click", () => revealMatch(name, problem.start, problem.length));
+        problemsView.append(button);
+      }
+    }
     function resetTerminal() {
+      if (worker) { worker.terminate(); worker = null; stopButton.hidden = true; }
       cwd = "";
       history = [];
       historyIndex = 0;
@@ -82,10 +176,26 @@
       const path = normalize(args[0] || "", cwd);
       const dirs = folders(state);
       const file = state.files.find((item) => item.name === path);
+      const runners = { python: "python", python3: "python", py: "python", node: "javascript",
+        js: "javascript", javascript: "javascript", ts: "javascript", lua: "lua" };
+      if (command === "run") {
+        if (!args[0]) write("Usage: run <file>", "error");
+        else runFile(path);
+        return;
+      }
+      if (command === "node") {
+        write("Node.js requires the local terminal. Use js for the browser interpreter.", "muted");
+        return;
+      }
+      if (Object.hasOwn(runners, command)) {
+        if (!args[0]) { write("Usage: " + command + " <file>", "error"); return; }
+        runProgram(runners[command], path);
+        return;
+      }
       switch (command) {
         case "help":
-          write("help  pwd  ls [path]  cd [folder]  cat <file>  open <file>  echo <text>  clear");
-          write("Commands operate on the current project. System programs are unavailable.", "muted");
+          write("help  pwd  ls [path]  cd [folder]  cat <file>  open <file>  run <file>  echo <text>  clear\npython[3] / py / js / ts / lua <file>");
+          write("Programs run in browser interpreters. System programs are unavailable.", "muted");
           break;
         case "pwd": write("/" + cwd); break;
         case "ls": {
@@ -253,13 +363,14 @@
       panel.hidden = false;
       previewView.hidden = next !== "preview";
       terminalView.hidden = next !== "terminal";
+      problemsView.hidden = next !== "problems";
       for (const button of panel.querySelectorAll("[data-tools-tab]")) {
         button.setAttribute("aria-selected", String(button.dataset.toolsTab === next));
       }
       previewButton.setAttribute("aria-pressed", String(next === "preview"));
       terminalButton.setAttribute("aria-pressed", String(next === "terminal"));
       if (next === "preview") renderPreview();
-      else input.focus();
+      else if (next === "terminal") input.focus();
     }
 
     function close() {
@@ -274,6 +385,15 @@
       shadow.adoptedStyleSheets = [];
     }
 
+    find("#download-workspace").addEventListener("click", downloadZip);
+    stopButton.addEventListener("click", stopProgram);
+    inputToggle.addEventListener("click", () => {
+      stdin.hidden = !stdin.hidden;
+      inputToggle.setAttribute("aria-expanded", String(!stdin.hidden));
+      if (!stdin.hidden) stdin.focus();
+    });
+    find("#run-file").addEventListener("click", () => runFile());
+    problemsButton.addEventListener("click", () => show("problems"));
     previewButton.addEventListener("click", () => show("preview"));
     terminalButton.addEventListener("click", () => panel.hidden || tab !== "terminal" ? show("terminal") : close());
     panel.querySelectorAll("[data-tools-tab]").forEach((button) =>
@@ -324,7 +444,7 @@
     });
     resetTerminal();
     lastProject = getState().id;
-    return { refresh, show, close };
+    return { refresh, show, close, setProblems, runFile, navigateProblem, downloadZip };
   }
 
   window.HackToolsPanel = { init };

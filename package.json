@@ -6,12 +6,15 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "sync:nest": "node scripts/sync-nest.js",
+    "sync:nest": "npm run build:runtime && node scripts/sync-nest.js",
     "test": "node --test",
     "test:languages": "node scripts/check-languages-browser.js",
     "build:editor": "node scripts/build-editor.js",
     "build:formatter": "node scripts/build-formatter.js",
-    "build": "npm run build:editor && node scripts/build-syntax.mjs && npm run build:formatter"
+    "build": "npm run build:editor && node scripts/build-syntax.mjs && npm run build:formatter && npm run build:runtime",
+    "build:runtime": "node scripts/build-runtime.js",
+    "prestart": "npm run build:runtime",
+    "terminal": "node scripts/local-terminal.js"
   },
   "engines": {
     "node": ">=20"
@@ -27,5 +30,17 @@
     "playwright": "^1.66.1",
     "prettier": "^3.10.3",
     "prismjs": "^1.30.0"
+  },
+  "dependencies": {
+    "@gcu/adder": "0.3.2",
+    "buffer": "6.0.3",
+    "fengari": "0.1.5",
+    "fflate": "0.8.4",
+    "js-interpreter": "6.0.2",
+    "typescript": "5.9.3",
+    "vscode-css-languageservice": "6.3.10",
+    "vscode-html-languageservice": "5.6.2",
+    "vscode-json-languageservice": "6.0.0-next.3",
+    "vscode-languageserver-textdocument": "1.0.16"
   }
 }

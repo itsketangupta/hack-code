@@ -31,6 +31,17 @@ const APP_FILES = [
   "service-worker.js",
   "styles.css",
   "error-page.css",
+  "language-tools.css",
+  "language-tools.js",
+  "scripts/build-runtime.js",
+  "scripts/language-analysis.mjs",
+  "scripts/language-web.mjs",
+  "scripts/language-zip.mjs",
+  "scripts/language-typescript.mjs",
+  "scripts/language-lua.mjs",
+  "scripts/browser-globals.mjs",
+  "scripts/local-terminal.js",
+  "scripts/language-program.mjs",
   "tools-panel.css",
   "tools-panel.js",
   "workspace.css",
@@ -55,7 +66,9 @@ const SYNTAX_FILES = fs.readdirSync(path.join(APP_DIR, "syntax"))
   .filter((name) => /^g-\d+\.js$/.test(name)).sort().map((name) => `syntax/${name}`);
 const DOWNLOAD_FILES = ["HackCode-Windows.exe", "HackCode-macOS.dmg", "HackCode-Android.apk"]
   .filter((name) => fs.existsSync(path.join(APP_DIR, "downloads", name))).map((name) => `downloads/${name}`);
-const DEPLOY_FILES = [...APP_FILES, ...LANGUAGE_ICON_FILES, ...SYNTAX_FILES, ...DOWNLOAD_FILES];
+const RUNTIME_FILES = fs.readdirSync(path.join(APP_DIR, "language-runtime"))
+  .filter((name) => /^[a-zA-Z0-9_-]+\.(?:js|json)$/.test(name)).map((name) => "language-runtime/" + name);
+const DEPLOY_FILES = [...APP_FILES, ...LANGUAGE_ICON_FILES, ...SYNTAX_FILES, ...DOWNLOAD_FILES, ...RUNTIME_FILES];
 const USAGE = [
   "Usage: node scripts/sync-nest.js <nest-username> [--restart]",
   "Copies the Hack Code app files to ~/hack-code on hackclub.app.",

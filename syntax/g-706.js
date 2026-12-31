@@ -1,0 +1,1 @@
+export default {"dependencies":["source.nunjucks","text.html.basic"],"extensions":[".njk"],"names":["nunjucks","njk"],"patterns":[{"include":"source.nunjucks"},{"include":"text.html.basic"}],"scopeName":"text.html.nunjucks"};

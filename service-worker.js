@@ -1,0 +1,40 @@
+"use strict";
+
+const CACHE_NAME = "hack-code-shell-v11";
+const LANGUAGE_ICON_NAMES = [
+  "bash", "c", "cplusplus", "csharp", "css3", "dart", "docker", "file", "figma", "git", "github", "go",
+  "html5", "image", "java", "javascript", "json", "kotlin", "markdown", "mongodb", "nodejs", "php", "python",
+  "react", "ruby", "rust", "svelte", "swift", "tailwindcss", "text", "typescript", "vscode", "vuejs", "xml", "yaml", "sql"
+];
+const APP_SHELL = [
+  "/", "/landing.css", "/landing.js", "/editor/", "/index.html", "/styles.css", "/app.js", "/languages.js", "/highlight.js", "/manifest.json", "/icon.svg",
+  "/syntax-colors.css",
+  ...LANGUAGE_ICON_NAMES.map((name) => `/assets/languages/${name}.svg`)
+];
+
+self.addEventListener("install", (event) => {
+  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
+  self.skipWaiting();
+});
+
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))))
+  );
+  self.clients.claim();
+});
+
+self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET" || new URL(event.request.url).origin !== self.location.origin) return;
+  const pathname = new URL(event.request.url).pathname;
+  const onDemand = pathname.startsWith("/syntax/") || pathname.startsWith("/assets/languages/");
+  event.respondWith(caches.match(event.request).then(async (cached) => {
+    if (cached) return cached;
+    const response = await fetch(event.request);
+    if (onDemand && response.ok) {
+      const cache = await caches.open(CACHE_NAME);
+      await cache.put(event.request, response.clone());
+    }
+    return response;
+  }));
+});

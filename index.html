@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#111214">
+    <meta name="description" content="A lightweight code editor for Hack Clubbers, on phones and laptops.">
+    <title>Hack Code</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="manifest" href="/manifest.json">
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/syntax-colors.css">
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <button class="icon-button mobile-menu" id="menu-button" aria-label="Toggle files" aria-expanded="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
+        <a class="brand" href="/" aria-label="Hack Code home">
+          <img class="brand-mark" src="/icon.svg" alt="" aria-hidden="true">
+          <span class="brand-name">hack <b>code</b></span>
+          <span class="brand-club">by Hack Club</span>
+        </a>
+        <div class="topbar-center"><span class="project-indicator"></span><span id="project-name">my-first-project</span></div>
+        <div class="topbar-actions">
+          <button class="publish-button" id="publish-button" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4 4 4M5 15v5h14v-5"/></svg>
+            <span>Publish</span>
+          </button>
+          <button class="account-button" id="account-button" type="button">Sign in with Hack Club</button>
+          <button class="hackatime-button" id="hackatime-button" type="button">
+            <span class="pulse-dot" id="hackatime-dot"></span>
+            <span id="hackatime-label">Connect Hackatime</span>
+          </button>
+          <button class="icon-button" id="export-button" type="button" aria-label="Export project" title="Export project (Ctrl+Shift+S)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="workbench">
+        <nav class="activity-bar" aria-label="Workspace navigation">
+          <button class="activity-button active" id="activity-explorer" type="button" aria-label="Explorer" aria-pressed="true" title="Explorer">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="1.5"/><path d="M9 4v16"/></svg>
+          </button>
+          <button class="activity-button" id="activity-find-file" type="button" aria-label="Find file" title="Find file (Ctrl+P)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
+          </button>
+          <div class="activity-spacer"></div>
+          <button class="activity-button" id="activity-nest-button" type="button" aria-label="Hack Club Nest setup" title="Sync with Hack Club Nest">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H4zM8 19h8m-4-4v4M7 9h4m-4 3h7"/></svg>
+          </button>
+        </nav>
+        <aside class="sidebar" id="sidebar" aria-label="Project files">
+          <div class="sidebar-heading">
+            <span>EXPLORER</span>
+            <div class="explorer-actions">
+              <button class="icon-button small" id="new-file-button" type="button" aria-label="Create file" title="New file in the selected folder">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg>
+              </button>
+              <button class="icon-button small" id="new-folder-button" type="button" aria-label="Create folder" title="New folder in the selected folder">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 7 0 2 2h9v10H3zM14 12v4m-2-2h4"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="project-row">
+            <button class="project-folder" id="project-folder" type="button" aria-label="Choose project">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 7 0 2 2h9v10H3z"/></svg>
+              <span id="folder-label">MY-FIRST-PROJECT</span>
+              <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+            <button class="icon-button small" id="rename-project-button" type="button" aria-label="Rename project" title="Rename project">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20z"/></svg>
+            </button>
+            <button class="icon-button small danger-button" id="delete-project-button" type="button" aria-label="Delete project" title="Delete project">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+            </button>
+          </div>
+          <div class="file-list" id="file-list" role="list"></div>
+          <div class="sidebar-spacer"></div>
+          <button class="sidebar-link" id="import-button" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4M5 14v5h14v-5"/></svg>
+            Import files
+          </button>
+          <button class="sidebar-link" id="import-folder-button" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 7 0 2 2h9v10H3zM12 11v5m-2.5-2.5h5"/></svg>
+            Import project folder
+          </button>
+          <button class="sidebar-link" id="import-project-button" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
+            Open project backup
+          </button>
+          <button class="sidebar-link" id="nest-sync-button" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H4zM8 19h8m-4-4v4M7 9h4m-4 3h7"/></svg>
+            Sync with Hack Club Nest
+          </button>
+          <button class="sidebar-link" id="sidebar-hackatime-button" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>
+            Hackatime
+          </button>
+          <input id="file-input" type="file" multiple hidden>
+          <input id="folder-input" type="file" webkitdirectory multiple hidden>
+          <input id="project-input" type="file" accept=".json,application/json" hidden>
+          <div class="sidebar-footer">
+            <div class="avatar">H</div>
+            <div><strong>Hack Club</strong><span>Make something cool.</span></div>
+            <a href="https://hackclub.com" target="_blank" rel="noreferrer" aria-label="Hack Club website">↗</a>
+          </div>
+        </aside>
+
+        <section class="editor-column" aria-label="Code editor">
+          <div class="tabs-bar" id="tabs-bar" hidden>
+            <div class="editor-tab" id="active-tab">
+              <img class="file-type-icon language-icon" id="tab-icon" alt="" aria-hidden="true">
+              <span id="tab-name">main.js</span>
+              <span class="unsaved-dot" id="unsaved-dot" aria-label="Unsaved changes"></span>
+            </div>
+            <div class="tab-actions">
+              <button class="icon-button small" id="publish-file-button" type="button" aria-label="Publish current file" title="Publish file to GitHub">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4 4 4M5 15v5h14v-5"/></svg>
+              </button>
+              <button class="icon-button small" id="download-button" type="button" aria-label="Download current file" title="Download file">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
+              </button>
+              <button class="icon-button small" id="rename-file-button" type="button" aria-label="Rename current file" title="Rename file">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20z"/></svg>
+              </button>
+              <button class="icon-button small danger-button" id="delete-file-button" type="button" aria-label="Delete current file" title="Delete current file">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="breadcrumb" id="breadcrumb" hidden><span id="breadcrumb-project">my-first-project</span><span class="crumb-separator">/</span><span id="breadcrumb-file">main.js</span></div>
+          <div class="editor-wrap welcome-mode" id="editor-wrap">
+            <div class="line-numbers" id="line-numbers" aria-hidden="true"></div>
+            <div class="editor-surface">
+              <pre class="syntax-layer" id="syntax-layer" aria-hidden="true"><code id="syntax-code"></code></pre>
+              <textarea id="code-editor" aria-label="Edit code" autocomplete="off" autocapitalize="off" spellcheck="false" wrap="off" autocorrect="off"></textarea>
+            </div>
+            <div class="binary-state" id="binary-state" hidden>
+              <img id="binary-preview" alt="Image preview" hidden>
+              <p id="binary-description">This file is available to download or publish.</p>
+            </div>
+            <div class="empty-state" id="empty-state" hidden>
+              <div class="welcome-content">
+                <img class="welcome-mark" src="/icon.svg" alt="" aria-hidden="true">
+                <h1>Welcome to Hack Code</h1>
+                <p>Pick a file from Explorer or start a new project.</p>
+                <div class="welcome-actions">
+                  <button class="welcome-action" id="empty-new-file" type="button"><span class="welcome-action-icon">＋</span><span>New file</span><kbd>Ctrl N</kbd></button>
+                  <button class="welcome-action" id="welcome-import-files" type="button"><span class="welcome-action-icon">↑</span><span>Import files</span></button>
+                  <button class="welcome-action" id="welcome-open-project" type="button"><span class="welcome-action-icon">↗</span><span>Open project backup</span></button>
+                </div>
+                <div class="welcome-note">Your code is saved on this device.</div>
+              </div>
+            </div>
+          </div>
+          <footer class="statusbar">
+            <div class="status-left"><span class="status-branch">⌁ <span id="status-project">my-first-project</span></span><span class="status-sync"><span class="sync-dot"></span><span id="save-state-label">Saved on this device</span></span></div>
+            <div class="status-right"><span id="cursor-position">Ln 1, Col 1</span><span id="language-label">JavaScript</span><span>UTF-8</span></div>
+          </footer>
+        </section>
+
+      </main>
+    </div>
+
+    <dialog class="setup-dialog publish-dialog" id="publish-dialog">
+      <form id="publish-form">
+        <div class="dialog-close-form"><button class="dialog-close" id="publish-close" type="button" aria-label="Close publish dialog">×</button></div>
+        <p class="dialog-kicker">GITHUB</p>
+        <h2>Publish your work</h2>
+        <p class="dialog-description">Commit a file, a folder, or your entire project to an existing GitHub branch.</p>
+        <label>What to publish<select id="publish-scope" required></select></label>
+        <label>Repository<input id="publish-repository" placeholder="owner/repository" required autocomplete="off"></label>
+        <div class="publish-fields">
+          <label>Branch<input id="publish-branch" placeholder="Default branch" autocomplete="off"></label>
+          <label>Destination folder<input id="publish-prefix" placeholder="Repository root" autocomplete="off"></label>
+        </div>
+        <label>Commit message<input id="publish-message" value="Update from Hack Code" maxlength="200" required></label>
+        <label>GitHub token<input id="publish-token" type="password" required autocomplete="off" placeholder="Repository contents access"></label>
+        <p class="dialog-note" id="publish-summary"></p>
+        <div class="dialog-actions">
+          <button class="primary-button" id="publish-submit" type="submit">Publish commit</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog class="setup-dialog" id="hackatime-dialog">
+      <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close dialog">×</button></form>
+      <div class="dialog-icon"><span class="pulse-dot"></span></div>
+      <p class="dialog-kicker">ACCOUNT CONNECTION</p>
+      <h2>Hackatime</h2>
+      <p class="dialog-description" id="hackatime-dialog-description">Sign in with Hack Club, then connect Hackatime to track edits. Source code is never sent.</p>
+      <div class="redirect-list">
+        <div><span>Hack Club Auth callback</span><code id="hackclub-redirect-uri">Loading…</code></div>
+        <div><span>Hackatime callback</span><code id="hackatime-redirect-uri">Loading…</code></div>
+      </div>
+      <p class="dialog-note" id="hackatime-setup-note">Hackatime needs a server-registered OAuth app with the approved <code>api_keys</code> scope. See README for setup.</p>
+      <div class="dialog-actions">
+        <button class="text-button" id="disconnect-button" type="button" hidden>Disconnect</button>
+        <button class="primary-button" id="connect-hackatime-button" type="button">Connect Hackatime <span>↗</span></button>
+      </div>
+      <a class="dialog-help" href="https://hackatime.hackclub.com/docs/oauth/oauth-apps" target="_blank" rel="noreferrer">Hackatime OAuth guide ↗</a>
+    </dialog>
+
+    <dialog class="setup-dialog nest-sync-dialog" id="nest-sync-dialog">
+      <form method="dialog" class="dialog-close-form"><button class="dialog-close" aria-label="Close dialog">×</button></form>
+      <div class="dialog-icon"><span>⌂</span></div>
+      <p class="dialog-kicker">SELF-HOSTED SYNC</p>
+      <h2>Hack Code on Nest</h2>
+      <p class="dialog-description">Host this Hack Code backend in your Nest container. Sign in at its HTTPS address from your laptop or phone and your account projects will sync to storage on that Nest server.</p>
+      <div class="nest-sync-commands">
+        <span>From this Hack Code folder, copy the app files to your Nest container:</span>
+        <code>node scripts/sync-nest.js YOUR_NEST_USERNAME</code>
+        <span>After setting up the systemd service, updates can restart it too:</span>
+        <code>node scripts/sync-nest.js YOUR_NEST_USERNAME --restart</code>
+      </div>
+      <ol class="nest-sync-steps">
+        <li>Create and access your container through the <a href="https://dashboard.hackclub.app" target="_blank" rel="noreferrer">Nest dashboard</a>. The sync command uses your local OpenSSH key; Hack Code never receives it.</li>
+        <li>Configure Node, a persistent <code>DATA_DIR</code>, an HTTPS domain, and the two OAuth callback URLs for that domain.</li>
+        <li>Set the app to listen on <code>0.0.0.0</code> and keep it running with systemd. Add the domain and target port in the Nest dashboard.</li>
+      </ol>
+      <p class="dialog-note">This syncs Hack Code's app files, not a local editor workspace. To sync projects across devices, open the deployed HTTPS address and sign into the same Hack Club account. Export a project backup locally and import it there to move existing guest work. The app does not accept or store SSH private keys.</p>
+      <div class="dialog-links">
+        <a class="dialog-help" href="https://guides.hackclub.app/index.php/Quickstart" target="_blank" rel="noreferrer">Nest Quickstart</a>
+        <a class="dialog-help" href="https://guides.hackclub.app/index.php/Dashboard" target="_blank" rel="noreferrer">Domains and reverse proxy</a>
+        <a class="dialog-help" href="https://guides.hackclub.app/index.php/Systemd" target="_blank" rel="noreferrer">Systemd guide</a>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="/languages.js" defer></script>
+    <script src="/highlight.js" defer></script>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

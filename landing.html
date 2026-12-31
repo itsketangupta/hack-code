@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#111214">
+    <meta name="description" content="A lightweight Hack Club code editor for phones and laptops. Bring a file or a whole project folder.">
+    <title>Hack Code — Code from anywhere</title>
+    <link rel="icon" href="/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/landing.css">
+    <script src="/languages.js" defer></script>
+    <script src="/landing.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="/" aria-label="Hack Code home">
+        <img src="/icon.svg" alt="" aria-hidden="true">
+        <span>hack <strong>code</strong></span>
+        <span class="byline">by Hack Club</span>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="#features">Features</a>
+        <a href="#languages">Languages</a>
+        <a href="#downloads">Downloads</a>
+        <a href="#workflow">How it works</a>
+        <a class="sign-in" href="/auth/hackclub">Sign in</a>
+        <a class="nav-cta" href="/editor/">Open editor <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="eyebrow-dot"></span> A small editor for big ideas</p>
+          <h1>Make something<br><span>cool. Anywhere.</span></h1>
+          <p class="hero-description">A fast, focused code editor for Hack Clubbers. Open it on your phone or laptop, bring one file or a whole project folder, and get straight to building.</p>
+          <div class="hero-actions">
+            <a class="primary-cta" href="/editor/">Start coding <span aria-hidden="true">→</span></a>
+            <a class="secondary-cta" href="#features">See what you can do</a>
+          </div>
+          <div class="hero-notes">
+            <span><i></i> Works in your browser</span>
+            <span><i></i> GitHub publishing</span>
+          </div>
+        </div>
+
+        <div class="preview-wrap" aria-label="Preview of the Hack Code editor">
+          <div class="preview-glow"></div>
+          <div class="editor-preview">
+            <div class="preview-titlebar">
+              <div class="preview-brand"><img src="/icon.svg" alt=""><span>hack code</span></div>
+              <div class="window-controls" aria-hidden="true"><i></i><i></i><i></i></div>
+            </div>
+            <div class="preview-workbench">
+              <aside class="preview-explorer">
+                <div class="preview-explorer-title">EXPLORER <span>＋</span></div>
+                <div class="preview-folder"><span>⌄</span><b>MY-PROJECT</b></div>
+                <div class="preview-file selected"><img src="/assets/languages/javascript.svg" alt="" aria-hidden="true"> src <span class="dim">/</span> main.js</div>
+                <div class="preview-file"><img src="/assets/languages/css3.svg" alt="" aria-hidden="true"> styles.css</div>
+                <div class="preview-file"><img src="/assets/languages/markdown.svg" alt="" aria-hidden="true"> README.md</div>
+                <div class="preview-explorer-footer">＋ &nbsp; Import project folder</div>
+              </aside>
+              <div class="preview-editor">
+                <div class="preview-tab"><img src="/assets/languages/javascript.svg" alt="" aria-hidden="true"> main.js <span class="tab-close">×</span></div>
+                <div class="preview-breadcrumb">my-project <span>/</span> src <span>/</span> main.js</div>
+                <pre><span class="line">1</span> <span class="kw">const</span> idea = <span class="str">"something cool"</span>;
+<span class="line">2</span>
+<span class="line">3</span> <span class="kw">function</span> <span class="fn">build</span>(thing) {
+<span class="line">4</span>   <span class="kw">return</span> <span class="str">`Made with Hack Code: ${thing}`</span>;
+<span class="line">5</span> }
+<span class="line">6</span>
+<span class="line">7</span> console.log(build(idea));</pre>
+                <div class="preview-status"><span>⌁ my-project</span><span>JavaScript &nbsp; · &nbsp; UTF-8</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="preview-caption"><span class="caption-dot"></span> Your workspace, without the clutter.</div>
+        </div>
+      </section>
+
+      <section class="download-section" id="downloads">
+        <div class="section-heading">
+          <p class="eyebrow">HACK CODE APPS</p>
+          <h2>Take your workspace <span>with you.</span></h2>
+          <p>Lightweight apps open your hosted workspace using the platform’s web view. The browser editor also works on low-power devices.</p>
+        </div>
+        <div class="download-grid">
+          <article class="download-card">
+            <span class="download-platform">Windows</span><strong>Windows desktop</strong>
+            <p>64-bit · WebView2</p>
+            <a class="download-link" data-platform="windows" aria-disabled="true">Checking availability…</a>
+          </article>
+          <article class="download-card">
+            <span class="download-platform">macOS</span><strong>Mac desktop</strong>
+            <p>Apple silicon and Intel · macOS 12+</p>
+            <a class="download-link" data-platform="macos" aria-disabled="true">Checking availability…</a>
+          </article>
+          <article class="download-card">
+            <span class="download-platform">Android</span><strong>Android mobile</strong>
+            <p>Android 8+ · APK</p>
+            <a class="download-link" data-platform="android" aria-disabled="true">Checking availability…</a>
+          </article>
+        </div>
+        <p class="download-note">Native builds connect to the hosted service. Desktop and Android builds may be unsigned or development-signed.</p>
+      </section>
+
+      <section class="hackatime-section">
+        <div>
+          <p class="eyebrow">HACKATIME INTEGRATION</p>
+          <h2>Track your coding time.</h2>
+          <p>Sign in with Hack Club and connect Hackatime in the editor to send coding activity to your Hackatime account. Your source code stays in your workspace.</p>
+        </div>
+        <a class="primary-cta" href="/editor/">Open editor <span aria-hidden="true">→</span></a>
+      </section>
+
+      <section class="language-section" id="languages">
+        <div class="language-heading">
+          <div class="section-heading">
+            <p class="eyebrow">LANGUAGE SUPPORT</p>
+            <h2>Your languages, <span>in one workspace.</span></h2>
+            <p>Recognizable file icons and syntax highlighting for the languages and formats you use.</p>
+          </div>
+          <button class="language-toggle" id="language-toggle" type="button" aria-expanded="false">Show all languages</button>
+        </div>
+        <div class="language-grid" id="language-grid"></div>
+      </section>
+
+      <section class="feature-section" id="features">
+        <div class="section-heading">
+          <p class="eyebrow">MADE FOR BUILDING</p>
+          <h2>Everything you need.<br><span>Nothing in your way.</span></h2>
+        </div>
+        <div class="feature-grid">
+          <article class="feature-card">
+            <span class="feature-icon folder-feature" aria-hidden="true">▰</span>
+            <h3>Bring the whole folder</h3>
+            <p>Import a project folder and keep its nested files together. Open, edit, add, rename, and remove files right in the Explorer.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-icon phone-feature" aria-hidden="true">▯</span>
+            <h3>Code on your phone</h3>
+            <p>A lightweight workbench that fits a small screen and still feels at home on your laptop.</p>
+          </article>
+          <article class="feature-card" id="workflow">
+            <span class="feature-icon sync-feature" aria-hidden="true">↗</span>
+            <h3>Sync and publish</h3>
+            <p>Sign in to sync across devices, or publish a file, folder, or project to an existing GitHub branch.</p>
+          </article>
+          <article class="feature-card">
+            <span class="feature-icon time-feature" aria-hidden="true">◷</span>
+            <h3>Track your coding time</h3>
+            <p>Connect Hackatime when you want your editing time counted with your other projects.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="closing-cta">
+        <img src="/icon.svg" alt="" aria-hidden="true">
+        <div>
+          <p class="eyebrow">YOUR NEXT IDEA STARTS HERE</p>
+          <h2>Open a file. Make it yours.</h2>
+        </div>
+        <a class="primary-cta" href="/editor/">Open Hack Code <span aria-hidden="true">→</span></a>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <a href="https://hackclub.com" target="_blank" rel="noreferrer">Made for Hack Clubbers</a>
+      <span>Hack Code is a simple editor. Your code stays yours.</span>
+    </footer>
+  </body>
+</html>

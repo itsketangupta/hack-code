@@ -1,0 +1,17 @@
+{
+  "name": "Hack Code — by Hack Club",
+  "short_name": "Hack Code",
+  "description": "A lightweight code editor for Hack Clubbers.",
+  "start_url": "/editor/",
+  "display": "standalone",
+  "background_color": "#111214",
+  "theme_color": "#111214",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -189,7 +189,7 @@
           </div>
           <footer class="statusbar">
             <div class="status-left"><span class="status-branch">⌁ <span id="status-project">my-first-project</span></span><span class="status-sync"><span class="sync-dot"></span><span id="save-state-label">Saved on this device</span></span><button class="text-button" id="resolve-sync" type="button" hidden>Resolve</button></div>
-            <div class="status-right"><span id="cursor-position">Ln 1, Col 1</span><span id="language-label">JavaScript</span><span>UTF-8</span></div>
+            <div class="status-right"><span id="cursor-position">Ln 1, Col 1</span><button id="language-label" type="button" title="Select language mode">JavaScript</button><span>UTF-8</span></div>
           </footer>
         </section>
 
@@ -274,6 +274,7 @@
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <script src="/languages.js" defer></script>
+    <script src="/language-resolver.js" defer></script>
     <script src="/highlight.js" defer></script>
     <script src="/app.js" defer></script>
   </body>

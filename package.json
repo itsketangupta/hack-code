@@ -8,6 +8,7 @@
     "start": "node server.js",
     "sync:nest": "node scripts/sync-nest.js",
     "test": "node --test",
+    "test:languages": "node scripts/check-languages-browser.js",
     "build:editor": "node scripts/build-editor.js",
     "build:formatter": "node scripts/build-formatter.js",
     "build": "npm run build:editor && node scripts/build-syntax.mjs && npm run build:formatter"

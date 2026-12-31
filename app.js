@@ -76,6 +76,23 @@ Your project is saved on this device. Export a backup to move it.
   let backendInfo = null;
   let backendMode = false;
   let activeProjectId = null;
+  let languageModes = {};
+  try { languageModes = JSON.parse(localStorage.getItem("hack-code.language-modes") || "{}"); } catch {}
+  function languageModeKey(name) { return JSON.stringify([activeProjectId || project.name, name]); }
+  function moveLanguageMode(from, to) {
+    if (from === to) return;
+    const mode = languageModes[languageModeKey(from)];
+    if (mode) {
+      setLanguageMode(to, mode);
+      setLanguageMode(from, "");
+    }
+  }
+  function setLanguageMode(name, language) {
+    const key = languageModeKey(name);
+    if (language) languageModes[key] = language;
+    else delete languageModes[key];
+    try { localStorage.setItem("hack-code.language-modes", JSON.stringify(languageModes)); } catch {}
+  }
   let hackatimeConnected = false;
   let lastHeartbeat = 0;
   let pendingHeartbeat = null;
@@ -464,12 +481,14 @@ Your project is saved on this device. Export a backup to move it.
 
   function languageInfo(name) {
     const fileName = name.split("/").pop().toLowerCase();
+    const mode = languageModes[languageModeKey(name)];
+    const override = mode && window.HackLanguages?.find((entry) => entry.name === mode);
+    if (override) return [fileName.split(".").pop().toUpperCase(), override.name, override.icon, override.grammar];
     if (fileName === "dockerfile") return ["DOCKER", "Dockerfile", "docker", "docker"];
     if (fileName === ".gitignore") return ["GIT", "Git Ignore", "git", "git"];
     if (fileName === "tailwind.config.js") return ["TW", "JavaScript", "tailwindcss", "javascript"];
     const extension = fileName.includes(".") ? fileName.split(".").pop() : fileName;
-    const entry = window.HackLanguages?.find((item) => item.extensions.some((suffix) =>
-      fileName === suffix || fileName.endsWith("." + suffix)));
+    const entry = window.HackLanguageResolver.findEntry(fileName, window.HackLanguages);
     if (entry) return [extension.toUpperCase(), entry.name, entry.icon, entry.grammar];
     return LANGUAGE_TYPES[extension] || [extension.slice(0, 3).toUpperCase() || "FILE", "Plain Text", "file", ""];
   }
@@ -669,6 +688,7 @@ Your project is saved on this device. Export a backup to move it.
     $("#empty-state").hidden = true;
     $("#breadcrumb-file").textContent = name;
     $("#language-label").textContent = languageFor(name);
+    $("#language-label").disabled = editor.hidden;
     dirty = false;
     renderFiles();
     updateLines();
@@ -877,6 +897,9 @@ Your project is saved on this device. Export a backup to move it.
       return;
     }
     const priorActiveName = activeName;
+    for (const file of project.files) {
+      if (file.name.startsWith(oldPrefix)) moveLanguageMode(file.name, newPrefix + file.name.slice(oldPrefix.length));
+    }
     for (const name of openTabs) {
       if (name.startsWith(oldPrefix)) moveEditorState(name, newPrefix + name.slice(oldPrefix.length));
     }
@@ -1147,6 +1170,7 @@ Your project is saved on this device. Export a backup to move it.
     renderTabs();
     $("#empty-state").hidden = false;
     $("#language-label").textContent = "Plain Text";
+    $("#language-label").disabled = true;
     lineNumbers.textContent = "";
     $("#cursor-position").textContent = "Ln 1, Col 1";
   }
@@ -1312,6 +1336,7 @@ Your project is saved on this device. Export a backup to move it.
       ["Download project backup", exportProject]
     ];
     if (activeName) {
+      commands.push(["Change language mode", () => openQuick("language")]);
       commands.push(["Close active tab", () => closeTab(activeName)]);
       commands.push(["Rename file", renameActiveFile]);
       commands.push(["Go to definition", () => openQuick("definition")]);
@@ -1337,6 +1362,20 @@ Your project is saved on this device. Export a backup to move it.
     const query = quickInput.value.trim().toLowerCase();
     if (quickMode === "commands") {
       quickItems = quickCommands().filter((item) => item.label.toLowerCase().includes(query));
+    } else if (quickMode === "language") {
+      const name = activeName;
+      const select = (mode) => {
+        if (!name || activeName !== name) return;
+        setLanguageMode(name, mode);
+        $("#language-label").textContent = languageFor(name);
+        updateHighlight();
+        highlightSplit();
+      };
+      quickItems = [{ label: "Auto detect", detail: "Language mode", run: () => select("") },
+        ...(window.HackLanguages || []).map((entry) => ({
+          label: entry.name, detail: entry.extensions.slice(0, 3).map((ext) => "." + ext).join("  "),
+          run: () => select(entry.name)
+        }))].filter((item) => item.label.toLowerCase().includes(query));
     } else if (quickMode === "line") {
       const file = project.files.find((item) => item.name === activeName && item.encoding !== "base64");
       const lines = file ? file.content.split("\n") : [];
@@ -1459,7 +1498,7 @@ Your project is saved on this device. Export a backup to move it.
     }
     quickInput.value = "";
     quickInput.placeholder = { files: "Go to file…", search: "Search project…", commands: "Run a command…",
-      line: "Go to line…", symbols: "Go to symbol…", definition: "Filter definitions…", references: "Filter references…" }[mode];
+      language: "Select language mode...", line: "Go to line…", symbols: "Go to symbol…", definition: "Filter definitions…", references: "Filter references…" }[mode];
     quickInput.setAttribute("aria-label", quickInput.placeholder);
     updateQuickResults();
     if (!quickDialog.open) quickDialog.showModal();
@@ -1480,6 +1519,8 @@ Your project is saved on this device. Export a backup to move it.
       quickResults.children[quickIndex]?.scrollIntoView({ block: "nearest" });
     }
   });
+
+  $("#language-label").addEventListener("click", () => { if (activeName && !editor.hidden) openQuick("language"); });
 
   function findFile() { openQuick("files"); }
 
@@ -2042,6 +2083,7 @@ Your project is saved on this device. Export a backup to move it.
     const previousIndex = project.files.findIndex((file) => file.name === activeName);
     editHistory.delete(activeName);
     viewStates.delete(activeName);
+    setLanguageMode(activeName, "");
     project.files = project.files.filter((file) => file.name !== activeName);
     activeName = null;
     saveProject();
@@ -2073,6 +2115,7 @@ Your project is saved on this device. Export a backup to move it.
     if (!file) return;
     const previousName = activeName;
     moveEditorState(previousName, clean);
+    moveLanguageMode(previousName, clean);
     openTabs = openTabs.map((tab) => tab === previousName ? clean : tab);
     file.name = clean;
     activeName = null;

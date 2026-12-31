@@ -121,6 +121,9 @@ kbd { border: 1px solid #393a40; border-radius: 4px; background: #202126; paddin
 .status-sync { color: #93939c; }
 .sync-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; margin-right: 5px; background: var(--green); vertical-align: 1px; }
 .status-right { color: #9c9ca4; }
+#language-label { border: 0; background: transparent; color: inherit; padding: 2px 0; font: inherit; cursor: pointer; }
+#language-label:hover:not(:disabled) { color: #fff; }
+#language-label:disabled { cursor: default; }
 .welcome-content { width: min(390px, 100%); text-align: left; }
 .welcome-mark { width: 46px; height: 46px; display: block; margin-bottom: 24px; border-radius: 12px; object-fit: contain; }
 .welcome-content h1 { margin: 0; color: #e4e4e7; font-size: 21px; font-weight: 600; letter-spacing: -.6px; }

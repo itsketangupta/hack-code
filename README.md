@@ -20,7 +20,7 @@ Open http://localhost:4173 for the landing page. Sign in with Hack Club to open 
 - Alt+Shift+F formats supported JavaScript, TypeScript, JSON, HTML, CSS, Markdown, YAML, and GraphQL files locally. Undo and redo history is kept per file while the workspace is open.
 - Completions and definition/reference navigation use text found in the project. Language-server analysis, the VS Code extension host, debugger, and integrated terminal are not included.
 - Create, rename, delete, import, and download files and folders. Folder imports preserve paths and support text and binary files.
-- The language catalog contains 596 language and file-format entries. Common languages use a small Prism bundle. Additional TextMate grammars load only when needed. The JavaScript regex engine can fall back to plain text for unsupported grammar patterns. Very large files also use plain text to keep editing responsive.
+- The language catalog contains 596 language and file-format entries. Common languages use a small Prism bundle. Additional TextMate grammars load only when needed. Grammars that cannot use the strict JavaScript regex engine retry with a lazy-loaded, best-effort compatibility engine. Very large files use plain text to keep editing responsive. Click the language name in the status bar to choose a mode manually or return to auto detection. The choice is saved on the current device.
 - Signed-in projects sync to the server across devices. Export a `.hackcode.json` backup to transfer a project.
 - Autosave keeps a local draft for the current browser tab and retries temporary cloud failures with increasing delays. If another device saves first, sync pauses and you can save a copy, download a backup, or load the saved version. Refresh older editor tabs before saving after this update.
 - Publish a file, folder, or project to an existing GitHub branch. The dialog accepts a GitHub token with repository contents access for that request. Published paths remain relative to the project, optionally under a destination folder. Existing files at those paths are updated, and other repository files are preserved. Empty folders cannot be represented in Git.
@@ -61,6 +61,6 @@ The native builds workflow can build all three platforms on GitHub Actions. Copy
 
 ## Checks and credits
 
-Run `npm test` for server tests and `node scripts/smoke-browser.js` for browser checks with Microsoft Edge installed. Set `BROWSER_CHANNEL` to another Playwright Chromium channel if needed.
+Run `npm test` for server tests, `node scripts/smoke-browser.js` for browser checks, and `npm run test:languages` to exercise all catalog entries in a browser. The language check verifies grammar loading, text preservation, filename detection, representative syntax colors, and the language-mode picker. Microsoft Edge is required by default. Set `BROWSER_CHANNEL` to another Playwright Chromium channel if needed.
 
 Language assets use [Prism](https://prismjs.com/), [Starry Night](https://github.com/wooorm/starry-night), [Shiki](https://shiki.style/), [Devicon](https://devicon.dev/), and [VSCode Icons](https://github.com/vscode-icons/vscode-icons). License notices are included with the bundled assets.

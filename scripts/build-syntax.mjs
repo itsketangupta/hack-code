@@ -3,7 +3,6 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { all } from "@wooorm/starry-night";
-import { build } from "esbuild";
 import { tokenColors } from "./syntax-palette.mjs";
 
 const require = createRequire(import.meta.url);
@@ -58,6 +57,5 @@ await fs.writeFile(path.join(syntaxDir, "manifest.json"), JSON.stringify(manifes
 await fs.writeFile(path.join(root, "languages.js"), `globalThis.HackLanguages = ${JSON.stringify([...base, ...extra])};\n`);
 await fs.copyFile(path.join(root, "node_modules", "@wooorm", "starry-night", "notice"), path.join(syntaxDir, "GRAMMAR-NOTICES.txt"));
 await fs.writeFile(path.join(root, "syntax-colors.css"), tokenColors());
-await build({ entryPoints: [path.join(root, "scripts", "syntax-engine.mjs")], bundle: true, minify: true,
-  platform: "browser", format: "esm", target: "es2022", outfile: path.join(syntaxDir, "engine.js") });
+await import("./build-syntax-runtime.mjs");
 console.log(`Built ${extra.length + base.length} language entries and ${all.length} grammar assets.`);

@@ -3,6 +3,7 @@
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
+const crypto = require("node:crypto");
 const path = require("node:path");
 
 const APP_DIR = path.resolve(__dirname, "..");
@@ -114,10 +115,12 @@ function main(args) {
   try {
     fs.writeFileSync(archivePath, archive);
     console.log("Copying the app files over SSH (excluding .env and data)...");
-    const copy = spawnSync("scp", ["-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15",
+    const copy = spawnSync("scp", ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15",
       archivePath, `${remote}:${remoteArchive}`], { encoding: "utf8" });
-    if (copy.error || copy.status !== 0) {
-      console.error(`Could not copy the archive: ${copy.error?.message || copy.stderr || copy.status}`);
+    const digest = crypto.createHash("sha256").update(archive).digest("hex");
+    const verified = runSsh(remote, `test "$(sha256sum ~/${remoteArchive} | cut -d ' ' -f 1)" = "${digest}" && printf ${REMOTE_SUCCESS_MARKER}`);
+    if (!verified) {
+      console.error(`Could not verify the copied archive: ${copy.error?.message || copy.stderr || copy.status}`);
       return 1;
     }
     const deploy = `if [ -d ~/hack-code ]; then cp -a ~/hack-code ~/hack-code-backup-$(date +%Y%m%d-%H%M%S); fi && mkdir -p ~/hack-code && tar -xf ~/${remoteArchive} -C ~/hack-code && rm -f ~/${remoteArchive} && printf ${REMOTE_SUCCESS_MARKER}`;

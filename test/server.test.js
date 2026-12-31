@@ -101,7 +101,7 @@ test("landing page, editor shell, and brand icon are served", async () => {
   assert.equal(DEPLOY_FILES.includes("assets/languages/DEVICON-LICENSE.txt"), true);
 });
 
-test("Hack Club sign-in requests the Slack ID used to load the profile picture", async () => {
+test("Hack Club sign-in requests the scopes supported by the registered app", async () => {
   const authDataDir = await fs.mkdtemp(path.join(os.tmpdir(), "hack-code-auth-avatar-test-"));
   const authServer = createServer({ config: buildConfig({
     appOrigin: "http://localhost:4173",
@@ -116,7 +116,7 @@ test("Hack Club sign-in requests the Slack ID used to load the profile picture",
     const response = await fetch(`http://127.0.0.1:${authServer.address().port}/auth/hackclub`, { redirect: "manual" });
     assert.equal(response.status, 302);
     const authorization = new URL(response.headers.get("location"));
-    assert.equal(authorization.searchParams.get("scope"), "openid profile slack_id");
+    assert.equal(authorization.searchParams.get("scope"), "openid profile");
   } finally {
     await new Promise((resolve, reject) => authServer.close((error) => error ? reject(error) : resolve()));
     await fs.rm(authDataDir, { recursive: true, force: true });

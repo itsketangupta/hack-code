@@ -548,7 +548,7 @@ function createServer(options = {}) {
       client_id: config.hackclubClientId,
       redirect_uri: hackclubRedirectUri(),
       response_type: "code",
-      scope: "openid profile slack_id",
+      scope: "openid profile",
       state,
       nonce
     }).toString();

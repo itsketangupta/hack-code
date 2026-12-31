@@ -130,6 +130,15 @@ async function main() {
     await page.locator(".file-item").filter({ hasText: "picture.png" }).click();
     assert.equal(await page.locator("#binary-state").isVisible(), true);
     await page.locator(".file-item").filter({ hasText: "main.js" }).click();
+    assert.equal(await page.locator("#file-forward").isEnabled(), true);
+    await page.locator("#file-forward").click();
+    assert.equal(await page.locator("#breadcrumb-file").innerText(), "README.md");
+    await page.locator("#file-forward").click();
+    assert.equal(await page.locator("#breadcrumb-file").innerText(), "example.abap");
+    await page.locator("#file-back").click();
+    assert.equal(await page.locator("#breadcrumb-file").innerText(), "README.md");
+    await page.locator("#file-back").click();
+    assert.equal(await page.locator("#breadcrumb-file").innerText(), "main.js");
     if (process.env.SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.SCREENSHOT_DIR, "editor.png") });
     await page.route("**/api/publish/github", async (route) => {
       const body = route.request().postDataJSON();
@@ -142,6 +151,24 @@ async function main() {
     await page.locator("#publish-token").fill("test-token");
     await page.locator("#publish-submit").click();
     await page.locator("#publish-dialog").waitFor({ state: "hidden" });
+    assert.deepEqual(await page.locator("#app-menu-bar > .app-menu > summary").allTextContents(),
+      ["File", "Edit", "Selection", "View", "Go", "Run", "Terminal", "Help"]);
+    await page.locator('[data-menu="file"] > summary').click();
+    const menuFolderPrompt = page.waitForEvent("dialog").then((dialog) => dialog.accept("menu-folder"));
+    await page.locator('[data-command="new-folder"]').click();
+    await menuFolderPrompt;
+    await page.locator(".folder-item").filter({ hasText: "menu-folder" }).waitFor();
+    await page.locator("#empty-state").evaluate((element) => { element.hidden = false; });
+    const welcomeFolderPrompt = page.waitForEvent("dialog").then((dialog) => dialog.accept("welcome-folder"));
+    await page.locator("#empty-new-folder").click();
+    await welcomeFolderPrompt;
+    await page.locator(".folder-item").filter({ hasText: "welcome-folder" }).waitFor();
+    await page.locator('[data-menu="help"] > summary').click();
+    await page.locator('[data-command="shortcuts"]').click();
+    await page.locator("#shortcuts-dialog").waitFor({ state: "visible" });
+    await page.locator("#shortcuts-close").click();
+    assert.equal(await page.locator("#file-forward").isVisible(), true);
+    await page.waitForFunction(() => document.querySelector("#save-state-label").textContent === "Synced to your account");
     assert.deepEqual(errors, []);
     const noLocalStorage = await browser.newPage();
     await noLocalStorage.context().addCookies([{ name: "hack_code_session", value: "browser-session", url: origin }]);
@@ -204,7 +231,14 @@ async function main() {
       document.querySelector("#sidebar").getBoundingClientRect().right <= 0);
     assert.equal(await mobile.locator("#code-editor").isVisible(), true);
     assert.equal(await mobile.locator("#sidebar").evaluate((el) => el.classList.contains("open")), false);
+    assert.equal(await mobile.locator("#app-menu-bar").isVisible(), true);
+    await mobile.locator('[data-menu="help"] > summary').click();
+    await mobile.locator('[data-command="shortcuts"]').click();
+    await mobile.locator("#shortcuts-dialog").waitFor({ state: "visible" });
+    await mobile.locator("#shortcuts-close").click();
     if (process.env.SCREENSHOT_DIR) await mobile.screenshot({ path: path.join(process.env.SCREENSHOT_DIR, "mobile-editor.png") });
+    await mobile.setViewportSize({ width: 800, height: 900 });
+    assert.equal(await mobile.locator(".topbar").evaluate((element) => element.scrollWidth <= element.clientWidth), true);
     await page.goto(origin);
     await page.locator("#landing-sign-out").click();
     await page.locator('[data-editor-link][href="/auth/hackclub"]').first().waitFor();

@@ -136,6 +136,12 @@
       updatePrompt();
     }
 
+    function clearTerminal() {
+      output.replaceChildren();
+      input.value = "";
+      write("Terminal cleared.", "muted");
+    }
+
     function updatePrompt() {
       prompt.textContent = "/" + (cwd ? cwd + "/" : "") + " $";
     }
@@ -444,7 +450,7 @@
     });
     resetTerminal();
     lastProject = getState().id;
-    return { refresh, show, close, setProblems, runFile, navigateProblem, downloadZip };
+    return { refresh, show, close, setProblems, runFile, navigateProblem, downloadZip, clearTerminal };
   }
 
   window.HackToolsPanel = { init };

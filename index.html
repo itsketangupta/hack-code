@@ -25,7 +25,92 @@
           <span class="brand-name">hack <b>code</b></span>
           <span class="brand-club">by Hack Club</span>
         </a>
-        <div class="topbar-center"><span class="project-indicator"></span><span id="project-name">my-first-project</span></div>
+        <nav class="menu-bar" id="app-menu-bar" aria-label="Editor menus">
+          <details class="app-menu" data-menu="file"><summary>File</summary><div class="menu-popover" role="menu" aria-label="File">
+            <button role="menuitem" data-command="new-file">New File <kbd>Ctrl+N</kbd></button>
+            <button role="menuitem" data-command="new-folder">New Folder <kbd>Ctrl+Shift+N</kbd></button>
+            <button role="menuitem" data-command="open-file">Open File <kbd>Ctrl+P</kbd></button>
+            <button role="menuitem" data-command="open-project">Open or Switch Project</button>
+            <button role="menuitem" data-command="rename-file">Rename Current File</button>
+            <button role="menuitem" data-command="close-file">Close Current Tab</button>
+            <div class="menu-separator" role="separator"></div>
+            <button role="menuitem" data-command="import-files">Import Files</button>
+            <button role="menuitem" data-command="import-folder">Import Project Folder</button>
+            <button role="menuitem" data-command="open-backup">Open Project Backup</button>
+            <div class="menu-separator" role="separator"></div>
+            <button role="menuitem" data-command="save">Save Project <kbd>Ctrl+S</kbd></button>
+            <button role="menuitem" data-command="download-file">Download Current File</button>
+            <button role="menuitem" data-command="download-backup">Download Project Backup <kbd>Ctrl+Shift+S</kbd></button>
+            <button role="menuitem" data-command="publish-project">Publish Project</button>
+          </div></details>
+          <details class="app-menu" data-menu="edit"><summary>Edit</summary><div class="menu-popover" role="menu" aria-label="Edit">
+            <button role="menuitem" data-command="undo">Undo <kbd>Ctrl+Z</kbd></button>
+            <button role="menuitem" data-command="redo">Redo <kbd>Ctrl+Y</kbd></button>
+            <div class="menu-separator" role="separator"></div>
+            <button role="menuitem" data-command="find">Find <kbd>Ctrl+F</kbd></button>
+            <button role="menuitem" data-command="replace">Replace <kbd>Ctrl+H</kbd></button>
+            <button role="menuitem" data-command="search-project">Find in Files <kbd>Ctrl+Shift+F</kbd></button>
+            <div class="menu-separator" role="separator"></div>
+            <button role="menuitem" data-command="format">Format Document <kbd>Alt+Shift+F</kbd></button>
+            <button role="menuitem" data-command="toggle-comment">Toggle Line Comment <kbd>Ctrl+/</kbd></button>
+            <button role="menuitem" data-command="duplicate-line">Duplicate Line</button>
+            <button role="menuitem" data-command="move-line-up">Move Line Up</button>
+            <button role="menuitem" data-command="move-line-down">Move Line Down</button>
+            <button role="menuitem" data-command="delete-line">Delete Line</button>
+            <button role="menuitem" data-command="trim-whitespace">Trim Trailing Whitespace</button>
+          </div></details>
+          <details class="app-menu" data-menu="selection"><summary>Selection</summary><div class="menu-popover" role="menu" aria-label="Selection">
+            <button role="menuitem" data-command="select-all">Select All <kbd>Ctrl+A</kbd></button>
+            <button role="menuitem" data-command="select-next-occurrence">Add Next Occurrence <kbd>Ctrl+D</kbd></button>
+            <button role="menuitem" data-command="select-all-occurrences">Select All Occurrences <kbd>Ctrl+Shift+L</kbd></button>
+            <button role="menuitem" data-command="clear-selection">Clear Selection <kbd>Esc</kbd></button>
+          </div></details>
+          <details class="app-menu" data-menu="view"><summary>View</summary><div class="menu-popover" role="menu" aria-label="View">
+            <button role="menuitem" data-command="view-explorer">Explorer</button>
+            <button role="menuitem" data-command="view-search">Search</button>
+            <button role="menuitem" data-command="view-source">Source Control</button>
+            <button role="menuitem" data-command="view-preview">Web Preview</button>
+            <button role="menuitem" data-command="view-terminal">Terminal <kbd>Ctrl+`</kbd></button>
+            <button role="menuitem" data-command="view-problems">Problems <kbd>F8</kbd></button>
+            <button role="menuitem" data-command="split-editor">Split Editor</button>
+            <button role="menuitem" data-command="view-settings">Editor Settings</button>
+            <div class="menu-separator" role="separator"></div>
+            <button role="menuitem" data-command="zoom-in">Increase Editor Font</button>
+            <button role="menuitem" data-command="zoom-out">Decrease Editor Font</button>
+          </div></details>
+          <details class="app-menu" data-menu="go"><summary>Go</summary><div class="menu-popover" role="menu" aria-label="Go">
+            <button role="menuitem" data-command="go-file">Go to File <kbd>Ctrl+P</kbd></button>
+            <button role="menuitem" data-command="go-line">Go to Line <kbd>Ctrl+G</kbd></button>
+            <button role="menuitem" data-command="go-symbol">Go to Symbol <kbd>Ctrl+Shift+O</kbd></button>
+            <button role="menuitem" data-command="go-definition">Go to Definition <kbd>F12</kbd></button>
+            <button role="menuitem" data-command="go-references">Find References <kbd>Shift+F12</kbd></button>
+            <div class="menu-separator" role="separator"></div>
+            <button role="menuitem" data-command="next-problem">Next Problem <kbd>F8</kbd></button>
+            <button role="menuitem" data-command="previous-problem">Previous Problem <kbd>Shift+F8</kbd></button>
+          </div></details>
+          <details class="app-menu" data-menu="run"><summary>Run</summary><div class="menu-popover" role="menu" aria-label="Run">
+            <button role="menuitem" data-command="run-file">Run Current File <kbd>Ctrl+Enter</kbd></button>
+            <button role="menuitem" data-command="stop-run">Stop Running Program</button>
+            <button role="menuitem" data-command="view-preview">Open Web Preview</button>
+          </div></details>
+          <details class="app-menu" data-menu="terminal"><summary>Terminal</summary><div class="menu-popover" role="menu" aria-label="Terminal">
+            <button role="menuitem" data-command="view-terminal">Show Terminal <kbd>Ctrl+`</kbd></button>
+            <button role="menuitem" data-command="clear-terminal">Clear Terminal</button>
+            <button role="menuitem" data-command="terminal-input">Toggle Program Input</button>
+            <button role="menuitem" data-command="download-zip">Download Project ZIP</button>
+          </div></details>
+          <details class="app-menu" data-menu="help"><summary>Help</summary><div class="menu-popover" role="menu" aria-label="Help">
+            <button role="menuitem" data-command="commands">Show All Commands <kbd>Ctrl+Shift+P</kbd></button>
+            <button role="menuitem" data-command="shortcuts">Keyboard Shortcuts</button>
+            <div class="menu-separator" role="separator"></div>
+            <button role="menuitem" data-command="about">About Hack Code</button>
+          </div></details>
+        </nav>
+        <div class="file-navigation" aria-label="Open file navigation">
+          <button class="nav-arrow" id="file-back" type="button" aria-label="Previous open file" title="Previous open file" disabled>&#8592;</button>
+          <button class="nav-arrow" id="file-forward" type="button" aria-label="Next open file" title="Next open file" disabled>&#8594;</button>
+          <div class="topbar-center"><span class="project-indicator"></span><span id="project-name">my-first-project</span></div>
+        </div>
         <div class="topbar-actions">
           <button class="publish-button" id="publish-button" type="button">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4 4 4M5 15v5h14v-5"/></svg>
@@ -204,6 +289,7 @@
                 <p>Pick a file from Explorer or start a new project.</p>
                 <div class="welcome-actions">
                   <button class="welcome-action" id="empty-new-file" type="button"><span class="welcome-action-icon">＋</span><span>New file</span><kbd>Ctrl N</kbd></button>
+                  <button class="welcome-action" id="empty-new-folder" type="button"><span class="welcome-action-icon">+</span><span>New folder</span><kbd>Ctrl+Shift+N</kbd></button>
                   <button class="welcome-action" id="welcome-import-files" type="button"><span class="welcome-action-icon">↑</span><span>Import files</span></button>
                   <button class="welcome-action" id="welcome-open-project" type="button"><span class="welcome-action-icon">↗</span><span>Open project backup</span></button>
                 </div>
@@ -343,6 +429,29 @@
         <button class="text-button" id="conflict-reload" type="button">Load saved</button>
         <button class="primary-button" id="conflict-copy" type="button">Save as copy</button>
       </div>
+    </dialog>
+    <dialog class="shortcuts-dialog" id="shortcuts-dialog">
+      <h2>Keyboard Shortcuts</h2>
+      <div class="shortcut-list">
+        <span>New file</span><kbd>Ctrl+N</kbd>
+        <span>New folder</span><kbd>Ctrl+Shift+N</kbd>
+        <span>Open file</span><kbd>Ctrl+P</kbd>
+        <span>Save project</span><kbd>Ctrl+S</kbd>
+        <span>Find and replace</span><kbd>Ctrl+H</kbd>
+        <span>Search project</span><kbd>Ctrl+Shift+F</kbd>
+        <span>Go to line</span><kbd>Ctrl+G</kbd>
+        <span>Go to definition</span><kbd>F12</kbd>
+        <span>Toggle terminal</span><kbd>Ctrl+grave</kbd>
+        <span>Run current file</span><kbd>Ctrl+Enter</kbd>
+      </div>
+      <button class="text-button" id="shortcuts-close" type="button">Close</button>
+    </dialog>
+    <dialog class="shortcuts-dialog about-dialog" id="about-dialog">
+      <img src="/icon.svg" alt="" width="42" height="42">
+      <h2>Hack Code</h2>
+      <p>A lightweight code editor by Hack Club.</p>
+      <p>Projects save on this device or sync to your account.</p>
+      <button class="text-button" id="about-close" type="button">Close</button>
     </dialog>
     <dialog id="type-info-dialog" class="type-info-dialog">
       <h2>Type information</h2>

@@ -242,7 +242,23 @@ Your project is saved on this device. Export a backup to move it.
       strip.append(tab);
     }
     $(".editor-tab.selected")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    updateFileNavigation();
   }
+
+  function updateFileNavigation() {
+    const index = openTabs.indexOf(activeName);
+    $("#file-back").disabled = index <= 0;
+    $("#file-forward").disabled = index < 0 || index >= openTabs.length - 1;
+  }
+
+  $("#file-back").addEventListener("click", () => {
+    const index = openTabs.indexOf(activeName);
+    if (index > 0) selectFile(openTabs[index - 1]);
+  });
+  $("#file-forward").addEventListener("click", () => {
+    const index = openTabs.indexOf(activeName);
+    if (index >= 0 && index < openTabs.length - 1) selectFile(openTabs[index + 1]);
+  });
 
   function closeTab(name) {
     const index = openTabs.indexOf(name);
@@ -2218,6 +2234,7 @@ Your project is saved on this device. Export a backup to move it.
     if (name !== null) addFolder(name);
   });
   $("#empty-new-file").addEventListener("click", () => $("#new-file-button").click());
+  $("#empty-new-folder").addEventListener("click", () => $("#new-folder-button").click());
   $("#welcome-import-files").addEventListener("click", () => $("#import-button").click());
   $("#welcome-open-project").addEventListener("click", () => $("#import-project-button").click());
   $("#import-button").addEventListener("click", () => $("#file-input").click());
@@ -2453,6 +2470,9 @@ Your project is saved on this device. Export a backup to move it.
             .catch((error) => showToast(`Cloud save failed: ${error.message}`));
         } else if (!dirty) showToast("Saved on this device.");
       }
+    } else if (mod && event.shiftKey && event.key.toLowerCase() === "n") {
+      event.preventDefault();
+      $("#new-folder-button").click();
     } else if (mod && event.key.toLowerCase() === "n") {
       event.preventDefault();
       $("#new-file-button").click();
@@ -2563,6 +2583,128 @@ Your project is saved on this device. Export a backup to move it.
       else showWelcome();
     }
   });
+
+  function runMenuCommand(command) {
+    const click = (selector) => $(selector)?.click();
+    const save = () => {
+      commitEditor();
+      if (backendMode && activeProjectId) {
+        flushBackendSave().then(() => showToast("Synced to your account."))
+          .catch((error) => showToast(`Cloud save failed: ${error.message}`));
+      } else showToast("Saved on this device.");
+    };
+    const changeFont = (direction) => {
+      const select = $("#setting-font");
+      const options = Array.from(select.options, (option) => Number(option.value));
+      const next = Math.max(0, Math.min(options.length - 1, options.indexOf(editorPreferences.font) + direction));
+      select.value = String(options[next]);
+      select.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+
+    switch (command) {
+      case "new-file": click("#new-file-button"); break;
+      case "new-folder": click("#new-folder-button"); break;
+      case "open-file": case "go-file": findFile(); break;
+      case "open-project": click("#choose-project-button"); break;
+      case "rename-file": if (activeName) renameActiveFile(); break;
+      case "close-file": if (activeName) closeTab(activeName); break;
+      case "import-files": click("#import-button"); break;
+      case "import-folder": click("#import-folder-button"); break;
+      case "open-backup": click("#import-project-button"); break;
+      case "save": save(); break;
+      case "download-file": click("#download-button"); break;
+      case "download-backup": exportProject(); break;
+      case "publish-project": openPublish(); break;
+      case "undo": if (activeName && !editor.hidden) restoreHistory(-1); break;
+      case "redo": if (activeName && !editor.hidden) restoreHistory(1); break;
+      case "find": openFind(false); break;
+      case "replace": openFind(true); break;
+      case "search-project": openQuick("search"); break;
+      case "format": formatDocument(); break;
+      case "toggle-comment": editLines("comment"); break;
+      case "duplicate-line": editLines("duplicate"); break;
+      case "move-line-up": editLines("up"); break;
+      case "move-line-down": editLines("down"); break;
+      case "delete-line": editLines("delete"); break;
+      case "trim-whitespace": {
+        if (!activeName || editor.hidden) break;
+        const text = editor.value.replace(/[ \t]+$/gm, "");
+        replaceRange(0, editor.value.length, text, editor.selectionStart, editor.selectionStart);
+        break;
+      }
+      case "select-all":
+        if (activeName && !editor.hidden) { editor.focus(); editor.select(); updateCursor(); }
+        break;
+      case "select-next-occurrence": if (activeName && !editor.hidden) selectOccurrences(false); break;
+      case "select-all-occurrences": if (activeName && !editor.hidden) selectOccurrences(true); break;
+      case "clear-selection":
+        clearMulti();
+        if (activeName && !editor.hidden) { editor.setSelectionRange(editor.selectionEnd, editor.selectionEnd); editor.focus(); updateCursor(); }
+        break;
+      case "view-explorer": click("#activity-explorer"); break;
+      case "view-search": click("#activity-search"); break;
+      case "view-source": click("#activity-source"); break;
+      case "view-preview": toolsPanel.show("preview"); break;
+      case "view-terminal": toolsPanel.show("terminal"); break;
+      case "view-problems": toolsPanel.show("problems"); break;
+      case "split-editor": click("#split-button"); break;
+      case "view-settings": openEditorSettings(); break;
+      case "zoom-in": changeFont(1); break;
+      case "zoom-out": changeFont(-1); break;
+      case "go-line": openQuick("line"); break;
+      case "go-symbol": openQuick("symbols"); break;
+      case "go-definition": case "go-references":
+        if (activeName && !editor.hidden) {
+          editor.focus();
+          editor.dispatchEvent(new KeyboardEvent("keydown", { key: "F12", shiftKey: command === "go-references", bubbles: true }));
+        }
+        break;
+      case "next-problem": toolsPanel.navigateProblem(1); break;
+      case "previous-problem": toolsPanel.navigateProblem(-1); break;
+      case "run-file": toolsPanel.runFile(); break;
+      case "stop-run": click("#terminal-stop"); break;
+      case "clear-terminal": toolsPanel.clearTerminal(); toolsPanel.show("terminal"); break;
+      case "terminal-input": click("#terminal-input-toggle"); toolsPanel.show("terminal"); break;
+      case "download-zip": toolsPanel.downloadZip(); break;
+      case "commands": openQuick("commands"); break;
+      case "shortcuts": $("#shortcuts-dialog").showModal(); break;
+      case "about": $("#about-dialog").showModal(); break;
+    }
+  }
+
+  const menuBar = $("#app-menu-bar");
+  const menus = Array.from(menuBar.querySelectorAll(".app-menu"));
+  menus.forEach((menu) => menu.addEventListener("toggle", () => {
+    if (!menu.open) return;
+    menus.forEach((other) => { if (other !== menu) other.open = false; });
+    const summary = menu.querySelector("summary");
+    const popover = menu.querySelector(".menu-popover");
+    const rect = summary.getBoundingClientRect();
+    const width = Math.min(290, window.innerWidth - 16);
+    popover.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - width - 8))}px`;
+    popover.style.top = `${Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - Math.min(popover.scrollHeight, window.innerHeight - 16) - 8))}px`;
+  }));
+  menuBar.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-command]");
+    if (!button) return;
+    const command = button.dataset.command;
+    menus.forEach((menu) => { menu.open = false; });
+    runMenuCommand(command);
+  });
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest("#app-menu-bar")) menus.forEach((menu) => { menu.open = false; });
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") menus.forEach((menu) => { menu.open = false; });
+    if (event.altKey && !event.ctrlKey && !event.metaKey) {
+      const target = { f: "file", e: "edit", s: "selection", v: "view", g: "go", r: "run", t: "terminal", h: "help" }[event.key.toLowerCase()];
+      const menu = menus.find((item) => item.dataset.menu === target);
+      if (menu) { event.preventDefault(); menus.forEach((item) => { item.open = item === menu; }); }
+    }
+  });
+  $("#shortcuts-close").addEventListener("click", () => $("#shortcuts-dialog").close());
+  $("#about-close").addEventListener("click", () => $("#about-dialog").close());
+
   renderFiles();
   showWelcome();
   updateAccountButton();

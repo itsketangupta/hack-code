@@ -75,7 +75,9 @@ internal sealed class EditorWindow : Form
     {
         try
         {
-            await view.EnsureCoreWebView2Async(null);
+            string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HackCode", "WebView2");
+            var environment = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, profile);
+            await view.EnsureCoreWebView2Async(environment);
             view.Source = new Uri(Home);
         }
         catch (Exception)

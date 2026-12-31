@@ -104,6 +104,9 @@ Your project is saved on this device. Export a backup to move it.
   let highlightVersion = 0;
   let highlightTimer = 0;
   let openTabs = [];
+  let fileNavigationHistory = [];
+  let fileNavigationIndex = -1;
+  let fileNavigationScope = "";
   const viewStates = new Map();
   const editHistory = new Map();
   let restoringHistory = false;
@@ -245,20 +248,58 @@ Your project is saved on this device. Export a backup to move it.
     updateFileNavigation();
   }
 
-  function updateFileNavigation() {
-    const index = openTabs.indexOf(activeName);
-    $("#file-back").disabled = index <= 0;
-    $("#file-forward").disabled = index < 0 || index >= openTabs.length - 1;
+  function ensureFileNavigationScope() {
+    const scope = `${activeProjectId || "local"}:${project.name}`;
+    if (scope === fileNavigationScope) return;
+    fileNavigationScope = scope;
+    fileNavigationHistory = [];
+    fileNavigationIndex = -1;
+    if (activeName && project.files.some((file) => file.name === activeName)) {
+      fileNavigationHistory.push(activeName);
+      fileNavigationIndex = 0;
+    }
   }
 
-  $("#file-back").addEventListener("click", () => {
-    const index = openTabs.indexOf(activeName);
-    if (index > 0) selectFile(openTabs[index - 1]);
-  });
-  $("#file-forward").addEventListener("click", () => {
-    const index = openTabs.indexOf(activeName);
-    if (index >= 0 && index < openTabs.length - 1) selectFile(openTabs[index + 1]);
-  });
+  function updateFileNavigation() {
+    ensureFileNavigationScope();
+    const exists = (name) => project.files.some((file) => file.name === name);
+    let previous = false;
+    let next = false;
+    for (let index = fileNavigationIndex - 1; index >= 0; index--) {
+      if (exists(fileNavigationHistory[index])) { previous = true; break; }
+    }
+    for (let index = fileNavigationIndex + 1; index < fileNavigationHistory.length; index++) {
+      if (exists(fileNavigationHistory[index])) { next = true; break; }
+    }
+    $("#file-back").disabled = !previous;
+    $("#file-forward").disabled = !next;
+  }
+
+  function navigateFileHistory(direction) {
+    ensureFileNavigationScope();
+    let index = fileNavigationIndex + direction;
+    while (index >= 0 && index < fileNavigationHistory.length) {
+      const name = fileNavigationHistory[index];
+      if (project.files.some((file) => file.name === name)) {
+        fileNavigationIndex = index;
+        selectFile(name, false);
+        updateFileNavigation();
+        return;
+      }
+      index += direction;
+    }
+    updateFileNavigation();
+  }
+
+  function renameNavigationPath(previous, next, folder = false) {
+    fileNavigationHistory = fileNavigationHistory.map((name) => {
+      if (name === previous) return next;
+      return folder && name.startsWith(`${previous}/`) ? `${next}${name.slice(previous.length)}` : name;
+    });
+  }
+
+  $("#file-back").addEventListener("click", () => navigateFileHistory(-1));
+  $("#file-forward").addEventListener("click", () => navigateFileHistory(1));
 
   function closeTab(name) {
     const index = openTabs.indexOf(name);
@@ -664,7 +705,7 @@ Your project is saved on this device. Export a backup to move it.
     $("#status-project").textContent = project.name;
   }
 
-  function selectFile(name) {
+  function selectFile(name, trackNavigation = true) {
     const next = project.files.find((file) => file.name === name);
     if (!next) return;
     if (next.encoding === "base64") closeSplit();
@@ -686,6 +727,15 @@ Your project is saved on this device. Export a backup to move it.
       parent = parent.includes("/") ? parent.slice(0, parent.lastIndexOf("/")) : "";
     }
     activeName = name;
+    if (trackNavigation) {
+      ensureFileNavigationScope();
+      if (fileNavigationHistory[fileNavigationIndex] !== name) {
+        fileNavigationHistory.splice(fileNavigationIndex + 1);
+        fileNavigationHistory.push(name);
+        if (fileNavigationHistory.length > 100) fileNavigationHistory.shift();
+        fileNavigationIndex = fileNavigationHistory.length - 1;
+      }
+    }
     if (!openTabs.includes(name)) openTabs.push(name);
     editor.value = next.encoding === "base64" ? "" : next.content;
     if (next.encoding !== "base64") historyFor(name, next.content);
@@ -919,6 +969,7 @@ Your project is saved on this device. Export a backup to move it.
       return;
     }
     const priorActiveName = activeName;
+    renameNavigationPath(folderPath, target, true);
     for (const file of project.files) {
       if (file.name.startsWith(oldPrefix)) moveLanguageMode(file.name, newPrefix + file.name.slice(oldPrefix.length));
     }
@@ -1098,6 +1149,9 @@ Your project is saved on this device. Export a backup to move it.
           files,
           folders
         };
+        fileNavigationHistory = [];
+        fileNavigationIndex = -1;
+        fileNavigationScope = "";
         openTabs = [];
         editHistory.clear();
         viewStates.clear();
@@ -1240,7 +1294,48 @@ Your project is saved on this device. Export a backup to move it.
     }
   }
 
+  function profileInitial(name) {
+    return String(name || "Hack Clubber").trim().split(/\s+/).filter(Boolean).slice(0, 2)
+      .map((part) => part[0]).join("").toUpperCase() || "H";
+  }
+
+  function updateProfileButton() {
+    const button = $("#activity-profile");
+    const image = $("#profile-image");
+    const initial = $("#profile-initial");
+    const name = sessionUser && typeof sessionUser.name === "string" ? sessionUser.name : "Hack Clubber";
+    button.hidden = !sessionUser;
+    $("#profile-name").textContent = name;
+    $("#profile-popover-initial").textContent = profileInitial(name);
+    initial.textContent = profileInitial(name);
+    button.title = `${name} · Hack Club profile`;
+    button.setAttribute("aria-label", `${name} · Hack Club profile`);
+    const slackId = sessionUser && typeof sessionUser.slackId === "string" && /^[UW][A-Z0-9]{1,39}$/.test(sessionUser.slackId)
+      ? sessionUser.slackId : "";
+    if (!slackId) {
+      image.hidden = true;
+      image.removeAttribute("src");
+      initial.hidden = false;
+      return;
+    }
+    const avatar = `https://cachet.hackclub.com/users/${slackId}/r`;
+    if (image.src === avatar && !image.hidden) return;
+    image.hidden = true;
+    initial.hidden = false;
+    image.onload = () => {
+      if (image.src !== avatar) return;
+      image.hidden = false;
+      initial.hidden = true;
+    };
+    image.onerror = () => {
+      image.hidden = true;
+      initial.hidden = false;
+    };
+    image.src = avatar;
+  }
+
   function updateAccountButton() {
+    updateProfileButton();
     const button = $("#account-button");
     if (sessionUser) {
       button.textContent = `${sessionUser.name} · Sign out`;
@@ -2179,6 +2274,7 @@ Your project is saved on this device. Export a backup to move it.
     const file = project.files.find((item) => item.name === activeName);
     if (!file) return;
     const previousName = activeName;
+    renameNavigationPath(previousName, clean);
     moveEditorState(previousName, clean);
     moveLanguageMode(previousName, clean);
     openTabs = openTabs.map((tab) => tab === previousName ? clean : tab);
@@ -2267,6 +2363,22 @@ Your project is saved on this device. Export a backup to move it.
   });
   $("#account-button").addEventListener("click", handleAccountButton);
   $("#hackatime-button").addEventListener("click", handleHackatimeButton);
+  $("#activity-profile").addEventListener("click", (event) => {
+    event.stopPropagation();
+    const popover = $("#profile-popover");
+    popover.hidden = !popover.hidden;
+    event.currentTarget.setAttribute("aria-expanded", String(!popover.hidden));
+  });
+  $("#profile-sign-out").addEventListener("click", () => {
+    $("#profile-popover").hidden = true;
+    $("#activity-profile").setAttribute("aria-expanded", "false");
+    handleAccountButton();
+  });
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("#activity-profile, #profile-popover")) return;
+    $("#profile-popover").hidden = true;
+    $("#activity-profile").setAttribute("aria-expanded", "false");
+  });
 
 
 
@@ -2695,7 +2807,11 @@ Your project is saved on this device. Export a backup to move it.
     if (!event.target.closest("#app-menu-bar")) menus.forEach((menu) => { menu.open = false; });
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") menus.forEach((menu) => { menu.open = false; });
+    if (event.key === "Escape") {
+      menus.forEach((menu) => { menu.open = false; });
+      $("#profile-popover").hidden = true;
+      $("#activity-profile").setAttribute("aria-expanded", "false");
+    }
     if (event.altKey && !event.ctrlKey && !event.metaKey) {
       const target = { f: "file", e: "edit", s: "selection", v: "view", g: "go", r: "run", t: "terminal", h: "help" }[event.key.toLowerCase()];
       const menu = menus.find((item) => item.dataset.menu === target);

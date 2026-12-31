@@ -134,7 +134,7 @@ function setSecurityHeaders(res) {
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   res.setHeader(
     "Content-Security-Policy",
-    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; " +
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://cachet.hackclub.com https://l4-bucket.dunkirk.sh; " +
     "connect-src 'self' https://auth.hackclub.com https://hackatime.hackclub.com; " +
     "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self' https://auth.hackclub.com https://hackatime.hackclub.com; " +
     "manifest-src 'self'; worker-src 'self'"
@@ -530,7 +530,8 @@ function createServer(options = {}) {
     return {
       id: claims.sub,
       name: typeof claims.name === "string" && claims.name.trim() ? claims.name.trim().slice(0, 100) : "Hack Clubber",
-      slackId: typeof claims.slack_id === "string" ? claims.slack_id.slice(0, 40) : null
+      slackId: typeof claims.slack_id === "string" && /^[UW][A-Z0-9]{1,39}$/.test(claims.slack_id)
+        ? claims.slack_id : null
     };
   }
 
@@ -547,7 +548,7 @@ function createServer(options = {}) {
       client_id: config.hackclubClientId,
       redirect_uri: hackclubRedirectUri(),
       response_type: "code",
-      scope: "openid profile",
+      scope: "openid profile slack_id",
       state,
       nonce
     }).toString();

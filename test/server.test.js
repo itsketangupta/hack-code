@@ -5,7 +5,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { after, before, test } = require("node:test");
-const { createServer, safeFileName, validateFiles, validateFolders } = require("../server");
+const { buildConfig, createServer, safeFileName, validateFiles, validateFolders } = require("../server");
 const { DEPLOY_FILES, parseArgs } = require("../scripts/sync-nest");
 
 let server;
@@ -73,9 +73,12 @@ test("landing page, editor shell, and brand icon are served", async () => {
   const page = await fetch(`${origin}/editor/`, { headers: { Cookie: "hack_code_session=test-session" } });
   assert.equal(page.status, 200);
   const shell = await page.text();
+  assert.match(page.headers.get("content-security-policy"), /img-src[^;]*cachet\.hackclub\.com/);
   assert.match(shell, /Welcome to Hack Code/);
   assert.match(shell, /id="activity-explorer"/);
   assert.match(shell, /id="activity-source"/);
+  assert.match(shell, /id="activity-profile"/);
+  assert.match(shell, /id="profile-image"/);
   assert.match(shell, /id="github-connect-form"/);
   assert.match(shell, /class="brand-mark" src="\/icon\.svg"/);
   assert.match(shell, /id="new-folder-button"/);
@@ -96,6 +99,28 @@ test("landing page, editor shell, and brand icon are served", async () => {
   assert.equal(DEPLOY_FILES.includes("assets/landing/ribbon.webp"), true);
   assert.equal(DEPLOY_FILES.includes("assets/languages/javascript.svg"), true);
   assert.equal(DEPLOY_FILES.includes("assets/languages/DEVICON-LICENSE.txt"), true);
+});
+
+test("Hack Club sign-in requests the Slack ID used to load the profile picture", async () => {
+  const authDataDir = await fs.mkdtemp(path.join(os.tmpdir(), "hack-code-auth-avatar-test-"));
+  const authServer = createServer({ config: buildConfig({
+    appOrigin: "http://localhost:4173",
+    dataDir: authDataDir,
+    sessionSecret: "auth-avatar-test-session-secret-long-enough",
+    hackclubClientId: "test-client",
+    hackclubClientSecret: "test-secret",
+    nodeEnv: "test"
+  }) });
+  await new Promise((resolve) => authServer.listen(0, "127.0.0.1", resolve));
+  try {
+    const response = await fetch(`http://127.0.0.1:${authServer.address().port}/auth/hackclub`, { redirect: "manual" });
+    assert.equal(response.status, 302);
+    const authorization = new URL(response.headers.get("location"));
+    assert.equal(authorization.searchParams.get("scope"), "openid profile slack_id");
+  } finally {
+    await new Promise((resolve, reject) => authServer.close((error) => error ? reject(error) : resolve()));
+    await fs.rm(authDataDir, { recursive: true, force: true });
+  }
 });
 
 test("cloud projects are protected until Hack Club sign-in", async () => {

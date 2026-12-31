@@ -42,11 +42,28 @@ async function main() {
     await page.locator("[data-editor-link]").first().waitFor();
     assert.match(await page.locator("[data-editor-link]").first().getAttribute("href"), /auth\/hackclub/);
     await page.context().addCookies([{ name: "hack_code_session", value: "browser-session", url: origin }]);
+    await page.route("**/api/me", async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      await route.fulfill({ response, json: { ...body, user: { ...body.user, slackId: "U00000001" } } });
+    });
+    await page.route("https://cachet.hackclub.com/users/U00000001/r", (route) => route.fulfill({
+      status: 200, contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"><circle cx="12" cy="12" r="12" fill="#ec3750"/></svg>'
+    }));
     await page.goto(origin);
     await page.locator('[data-editor-link][href="/editor/"]').first().waitFor();
     const projectCreated = page.waitForResponse((response) => response.url().endsWith("/api/projects") && response.request().method() === "POST");
     await page.goto(origin + "/editor/");
     assert.equal((await projectCreated).status(), 201);
+    await page.locator("#activity-profile").waitFor({ state: "visible" });
+    await page.locator("#profile-image").waitFor({ state: "visible" });
+    assert.match(await page.locator("#profile-image").getAttribute("src"), /cachet\.hackclub\.com\/users\/U00000001\/r/);
+    await page.locator("#activity-profile").click();
+    assert.equal(await page.locator("#profile-popover").isVisible(), true);
+    assert.equal(await page.locator("#profile-name").innerText(), "Browser User");
+    await page.locator("#project-name").click();
+    assert.equal(await page.locator("#profile-popover").isVisible(), false);
     await page.locator(".file-item").filter({ hasText: "main.js" }).click();
     assert.ok(await page.locator("#syntax-code .token.keyword").count());
     await fillEditor(page, "const answer = 42;\n");
@@ -130,14 +147,10 @@ async function main() {
     await page.locator(".file-item").filter({ hasText: "picture.png" }).click();
     assert.equal(await page.locator("#binary-state").isVisible(), true);
     await page.locator(".file-item").filter({ hasText: "main.js" }).click();
-    assert.equal(await page.locator("#file-forward").isEnabled(), true);
-    await page.locator("#file-forward").click();
-    assert.equal(await page.locator("#breadcrumb-file").innerText(), "README.md");
-    await page.locator("#file-forward").click();
-    assert.equal(await page.locator("#breadcrumb-file").innerText(), "example.abap");
+    assert.equal(await page.locator("#file-back").isEnabled(), true);
     await page.locator("#file-back").click();
-    assert.equal(await page.locator("#breadcrumb-file").innerText(), "README.md");
-    await page.locator("#file-back").click();
+    assert.equal(await page.locator("#breadcrumb-file").innerText(), "picture.png");
+    await page.locator("#file-forward").click();
     assert.equal(await page.locator("#breadcrumb-file").innerText(), "main.js");
     if (process.env.SCREENSHOT_DIR) await page.screenshot({ path: path.join(process.env.SCREENSHOT_DIR, "editor.png") });
     await page.route("**/api/publish/github", async (route) => {

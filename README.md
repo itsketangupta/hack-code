@@ -45,7 +45,7 @@ Nest guides cover [Quickstart](https://guides.hackclub.app/index.php/Quickstart)
 
 ## Native apps
 
-The native apps open the hosted editor at `https://hack-code.hc50.hackclub.app/` using the platform web view. They require a connection to that service.
+The native apps open the hosted editor directly using the platform web view. On first launch they take you to Hack Club sign-in, which returns you to the editor. They require a connection to the hosted service.
 
 - Windows 64-bit uses the WebView2 Runtime. Build with `powershell -File scripts/build-windows.ps1`.
 - macOS 12+ uses WebKit. Build the universal DMG on macOS with `sh scripts/build-macos.sh`.

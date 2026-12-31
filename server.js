@@ -872,7 +872,7 @@ function createServer(options = {}) {
     }
 
     if (req.method === "GET" && ["/editor", "/editor/", "/index.html"].includes(pathname) && !getSession(req)?.user) {
-      return redirect(res, "/");
+      return redirect(res, url.searchParams.get("app") === "1" ? "/auth/hackclub" : "/");
     }
     if (req.method === "GET" && (STATIC_FILES.has(pathname) || /^\/assets\/languages\/[a-z0-9-]+\.svg$/i.test(pathname) || /^\/syntax\/g-\d+\.js$/.test(pathname))) {
       return serveStatic(pathname, res);

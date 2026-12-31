@@ -49,6 +49,9 @@ test("landing page, editor shell, and brand icon are served", async () => {
     assert.equal(guest.status, 303);
     assert.equal(guest.headers.get("location"), "/");
   }
+  const native = await fetch(`${origin}/editor/?app=1`, { redirect: "manual" });
+  assert.equal(native.status, 303);
+  assert.equal(native.headers.get("location"), "/auth/hackclub");
   const page = await fetch(`${origin}/editor/`, { headers: { Cookie: "hack_code_session=test-session" } });
   assert.equal(page.status, 200);
   const shell = await page.text();

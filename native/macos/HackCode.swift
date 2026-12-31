@@ -14,7 +14,7 @@ final class EditorDelegate: NSObject, NSApplicationDelegate {
         window.contentView = webView
         window.center()
         window.makeKeyAndOrderFront(nil)
-        webView.load(URLRequest(url: URL(string: "https://hack-code.hc50.hackclub.app/")!))
+        webView.load(URLRequest(url: URL(string: "https://hack-code.hc50.hackclub.app/editor/?app=1")!))
         NSApp.activate(ignoringOtherApps: true)
     }
 

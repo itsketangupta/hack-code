@@ -16,7 +16,7 @@ public final class MainActivity extends Activity {
         web.setWebViewClient(new WebViewClient());
         setContentView(web);
         if (state == null || web.restoreState(state) == null)
-            web.loadUrl("https://hack-code.hc50.hackclub.app/");
+            web.loadUrl("https://hack-code.hc50.hackclub.app/editor/?app=1");
     }
 
     @Override protected void onSaveInstanceState(Bundle state) {

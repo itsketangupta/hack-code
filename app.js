@@ -61,6 +61,7 @@ Your project is saved on this device. Export a backup to move it.
   const collapsedFolders = new Set();
   let activeFolder = "";
   let workspaceUI;
+  let toolsPanel;
   let activeName = null;
   let dirty = false;
   let toastTimer;
@@ -635,6 +636,7 @@ Your project is saved on this device. Export a backup to move it.
       .forEach((file) => renderFile(file, 0));
     updateProjectLabels();
     workspaceUI?.refresh();
+    toolsPanel?.refresh();
   }
 
   function updateProjectLabels() {
@@ -2458,6 +2460,14 @@ Your project is saved on this device. Export a backup to move it.
     finally { button.disabled = false; }
   });
 
+  toolsPanel = window.HackToolsPanel.init({
+    getState: () => ({
+      id: activeProjectId || project.name, name: project.name, active: activeName, folders: project.folders,
+      files: project.files.map((file) => file.name === activeName && !editor.hidden
+        ? { ...file, content: editor.value } : file)
+    }),
+    openFile: selectFile
+  });
   workspaceUI = window.HackWorkspaceUI.init({
     getState: () => ({
       id: activeProjectId, name: project.name, active: activeName,

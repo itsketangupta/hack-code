@@ -31,6 +31,8 @@ const APP_FILES = [
   "service-worker.js",
   "styles.css",
   "error-page.css",
+  "tools-panel.css",
+  "tools-panel.js",
   "workspace.css",
   "workspace-ui.js",
   "syntax-colors.css",

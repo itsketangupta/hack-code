@@ -10,6 +10,7 @@
     <link rel="manifest" href="/manifest.json">
     <link rel="stylesheet" href="/styles.css">
     <link rel="stylesheet" href="/workspace.css">
+    <link rel="stylesheet" href="/tools-panel.css">
     <link rel="stylesheet" href="/syntax-colors.css">
   </head>
   <body class="awaiting-account">
@@ -135,6 +136,9 @@
           <div class="tabs-bar" id="tabs-bar" hidden>
             <div class="tab-strip" id="tab-strip" role="tablist" aria-label="Open files"></div>
             <div class="tab-actions">
+              <button class="icon-button small" id="open-preview" type="button" aria-label="Open web preview" title="Open web preview" aria-pressed="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 8h18m-12 4 5 3-5 3z"/></svg>
+              </button>
               <button class="icon-button small" id="split-button" type="button" aria-label="Split editor" title="Split editor (Ctrl+\\)">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>
               </button>
@@ -203,9 +207,37 @@
               </div>
             </div>
           </div>
+          <section class="tools-panel" id="tools-panel" aria-label="Editor panel" hidden>
+            <div class="tools-resize" id="tools-resize" title="Drag to resize panel"></div>
+            <div class="tools-header">
+              <div class="tools-tabs" role="tablist" aria-label="Panel views">
+                <button class="tools-tab" type="button" role="tab" data-tools-tab="terminal" aria-selected="true" aria-controls="tools-terminal">Terminal</button>
+                <button class="tools-tab" type="button" role="tab" data-tools-tab="preview" aria-selected="false" aria-controls="tools-preview">Preview</button>
+              </div>
+              <div class="tools-actions">
+                <button class="tools-action" id="tools-expand" type="button" title="Maximize panel" aria-label="Maximize panel" aria-pressed="false">+</button>
+                <button class="tools-action" id="tools-close" type="button" title="Close panel" aria-label="Close panel">&#215;</button>
+              </div>
+            </div>
+            <div class="tools-view" id="tools-terminal" role="tabpanel">
+              <div id="terminal-output" role="log" aria-label="Terminal output" aria-live="polite"></div>
+              <form id="terminal-form" autocomplete="off">
+                <span id="terminal-prompt"></span>
+                <input id="terminal-input" aria-label="Terminal command" spellcheck="false" autocapitalize="off" autocomplete="off">
+              </form>
+            </div>
+            <div class="tools-view" id="tools-preview" role="tabpanel" hidden>
+              <div class="preview-toolbar">
+                <select id="preview-entry" aria-label="HTML preview file"></select>
+                <button class="tools-action" id="preview-refresh" type="button" title="Refresh preview" aria-label="Refresh preview">&#8635;</button>
+              </div>
+              <div id="preview-empty">Create an HTML file to preview your web project.</div>
+              <div id="preview-surface" aria-label="HTML and CSS preview" hidden></div>
+            </div>
+          </section>
           <footer class="statusbar">
             <div class="status-left"><span class="status-branch">⌁ <span id="status-project">my-first-project</span></span><span class="status-sync"><span class="sync-dot"></span><span id="save-state-label">Saved on this device</span></span><button class="text-button" id="resolve-sync" type="button" hidden>Resolve</button></div>
-            <div class="status-right"><span id="cursor-position">Ln 1, Col 1</span><button id="language-label" type="button" title="Select language mode">JavaScript</button><span>UTF-8</span></div>
+            <div class="status-right"><button id="toggle-terminal" type="button" title="Toggle terminal (Ctrl/Cmd+grave accent)" aria-pressed="false">Terminal</button><span id="cursor-position">Ln 1, Col 1</span><button id="language-label" type="button" title="Select language mode">JavaScript</button><span>UTF-8</span></div>
           </footer>
         </section>
 
@@ -305,6 +337,7 @@
     <script src="/language-resolver.js" defer></script>
     <script src="/highlight.js" defer></script>
     <script src="/workspace-ui.js" defer></script>
+    <script src="/tools-panel.js" defer></script>
     <script src="/app.js" defer></script>
   </body>
 </html>

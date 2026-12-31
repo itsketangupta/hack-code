@@ -2,6 +2,13 @@
   "use strict";
 
   const STORAGE_KEY = "hack-code.project.v1";
+  const DRAFT_PREFIX = "hack-code.draft.v1.";
+  let draftTabId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  try {
+    draftTabId = sessionStorage.getItem("hack-code.draft-tab") || draftTabId;
+    sessionStorage.setItem("hack-code.draft-tab", draftTabId);
+  } catch {}
+  const draftKey = (projectId) => `${DRAFT_PREFIX}${projectId}.${draftTabId}`;
   const DEFAULT_PROJECT = {
     name: "my-first-project",
     folders: [],
@@ -59,14 +66,21 @@ Your project is saved on this device. Export a backup to move it.
   let trackingTimer = 0;
   let autosaveTimer = 0;
   let backendSaveTimer = 0;
+  let backendRetryTimer = 0;
+  let backendRetryDelay = 2000;
+  let cloudSaveFailed = false;
   let backendSaveChain = Promise.resolve();
+  const projectRevisions = new Map();
+  const conflictedProjects = new Set();
   let sessionUser = null;
   let backendInfo = null;
   let backendMode = false;
   let activeProjectId = null;
   let hackatimeConnected = false;
-  let lastEdit = 0;
   let lastHeartbeat = 0;
+  let pendingHeartbeat = null;
+  let heartbeatInFlight = false;
+  let heartbeatFailureShown = false;
   let highlightVersion = 0;
   let highlightTimer = 0;
 
@@ -141,20 +155,26 @@ Your project is saved on this device. Export a backup to move it.
 
   function saveProject() {
     let savedLocally = false;
+    const canSync = backendMode && Boolean(activeProjectId);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+      if (canSync) {
+        localStorage.setItem(draftKey(activeProjectId), JSON.stringify({
+          revision: projectRevisions.get(activeProjectId) || 0, snapshot: projectPayload()
+        }));
+      } else localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
       savedLocally = true;
     } catch (error) {
       console.warn("Could not save the project locally:", error);
     }
-    const canSync = backendMode && Boolean(activeProjectId);
     if (savedLocally || canSync) {
       if (savedLocally) {
         dirty = false;
         $("#unsaved-dot").classList.remove("visible");
       }
       $("#status-project").textContent = project.name;
-      $("#save-state-label").textContent = canSync ? "Syncing to your account…" : "Saved on this device";
+      $("#save-state-label").textContent = canSync
+        ? (conflictedProjects.has(activeProjectId) ? "Sync paused · newer version" : "Syncing to your account…")
+        : "Saved on this device";
       if (canSync) queueBackendSave();
       return true;
     }
@@ -184,11 +204,31 @@ Your project is saved on this device. Export a backup to move it.
   }
 
   async function persistBackendSnapshot(projectId, snapshot) {
-    await apiRequest(`/api/projects/${projectId}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: snapshot
-    });
+    if (conflictedProjects.has(projectId)) throw new Error("Resolve the project sync conflict first.");
+    let result;
+    try {
+      result = await apiRequest(`/api/projects/${projectId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...JSON.parse(snapshot), revision: projectRevisions.get(projectId) || 0 })
+      });
+    } catch (error) {
+      if (error.status === 409) {
+        markProjectConflict(projectId);
+      }
+      throw error;
+    }
+    projectRevisions.set(projectId, result.project.revision);
+    if (activeProjectId === projectId) {
+      cloudSaveFailed = false;
+      backendRetryDelay = 2000;
+    }
+    try {
+      const key = draftKey(projectId);
+      const draft = JSON.parse(localStorage.getItem(key) || "null");
+      if (draft && draft.snapshot === snapshot) localStorage.removeItem(key);
+      else if (draft) localStorage.setItem(key, JSON.stringify({ ...draft, revision: result.project.revision }));
+    } catch {}
     if (activeProjectId === projectId && projectPayload() === snapshot) {
       dirty = false;
       $("#unsaved-dot").classList.remove("visible");
@@ -196,22 +236,40 @@ Your project is saved on this device. Export a backup to move it.
     }
   }
 
+  function markProjectConflict(projectId) {
+    conflictedProjects.add(projectId);
+    if (activeProjectId !== projectId) return;
+    $("#save-state-label").textContent = "Sync paused · newer version";
+    $("#resolve-sync").hidden = false;
+    const dialog = $("#sync-conflict-dialog");
+    if (!dialog.open) dialog.showModal();
+  }
+
   function queueBackendSave() {
-    if (!backendMode || !activeProjectId) return;
+    if (!backendMode || !activeProjectId || conflictedProjects.has(activeProjectId)) return;
     clearTimeout(backendSaveTimer);
+    clearTimeout(backendRetryTimer);
     const projectId = activeProjectId;
     const snapshot = projectPayload();
     backendSaveTimer = setTimeout(() => {
       backendSaveChain = backendSaveChain.catch(() => {}).then(() => persistBackendSnapshot(projectId, snapshot))
         .catch((error) => {
+          if (conflictedProjects.has(projectId) || activeProjectId !== projectId) return;
+          cloudSaveFailed = true;
           $("#save-state-label").textContent = "Cloud sync failed";
           showToast(`Cloud save failed: ${error.message}`);
+          if (!error.status || error.status === 429 || error.status >= 500) {
+            backendRetryTimer = setTimeout(queueBackendSave, backendRetryDelay);
+            backendRetryDelay = Math.min(30000, backendRetryDelay * 2);
+          }
         });
     }, 650);
   }
 
   async function flushBackendSave() {
     clearTimeout(backendSaveTimer);
+    clearTimeout(backendRetryTimer);
+    if (conflictedProjects.has(activeProjectId)) throw new Error("Resolve the project sync conflict first.");
     if (backendMode && activeProjectId) {
       const projectId = activeProjectId;
       const snapshot = projectPayload();
@@ -854,6 +912,10 @@ Your project is saved on this device. Export a backup to move it.
 
   function setTrackingStatus(connected) {
     hackatimeConnected = connected;
+    if (!connected) {
+      clearTimeout(trackingTimer);
+      pendingHeartbeat = null;
+    }
     $("#hackatime-label").textContent = connected ? "Hackatime connected" : "Connect Hackatime";
     $("#hackatime-dot").classList.toggle("connected", connected);
     $("#hackatime-button").title = connected ? "Hackatime is connected" : "Connect your Hackatime account";
@@ -876,7 +938,13 @@ Your project is saved on this device. Export a backup to move it.
   }
 
   function openServerProject(serverProject) {
+    clearTimeout(backendSaveTimer);
+    clearTimeout(backendRetryTimer);
+    cloudSaveFailed = false;
+    backendRetryDelay = 2000;
     activeProjectId = serverProject.id;
+    projectRevisions.set(serverProject.id, serverProject.revision || 0);
+    conflictedProjects.delete(serverProject.id);
     project = {
       name: safeProjectName(serverProject.name),
       files: serverProject.files.map((file) => ({ id: file.id, name: file.name, content: file.content, encoding: file.encoding })),
@@ -885,7 +953,21 @@ Your project is saved on this device. Export a backup to move it.
     activeFolder = "";
     showWelcome();
     renderFiles();
-    saveProject();
+    dirty = false;
+    $("#resolve-sync").hidden = true;
+    $("#save-state-label").textContent = "Synced to your account";
+    try {
+      const draft = JSON.parse(localStorage.getItem(draftKey(serverProject.id)) || "null");
+      if (draft && typeof draft.snapshot === "string") {
+        const restored = JSON.parse(draft.snapshot);
+        if (typeof restored.name === "string" && Array.isArray(restored.files) && Array.isArray(restored.folders)) {
+          project = restored;
+          renderFiles();
+          if (draft.revision !== (serverProject.revision || 0)) markProjectConflict(serverProject.id);
+          else saveProject();
+        }
+      }
+    } catch (error) { console.warn("Could not restore the local draft:", error); }
   }
 
   function updateAccountButton() {
@@ -999,25 +1081,37 @@ Your project is saved on this device. Export a backup to move it.
     openServerProject(created);
   }
 
+  function scheduleHeartbeat() {
+    clearTimeout(trackingTimer);
+    if (!pendingHeartbeat || heartbeatInFlight || !backendMode || !sessionUser || !hackatimeConnected) return;
+    const delay = Math.max(0, 60000 - (Date.now() - lastHeartbeat));
+    trackingTimer = setTimeout(sendHeartbeat, delay);
+  }
+
   async function sendHeartbeat() {
-    if (!backendMode || !sessionUser || !hackatimeConnected || !activeName || !editor.value.trim()) return;
-    const now = Date.now();
-    if (now - lastHeartbeat < 60000) return;
-    lastHeartbeat = now;
+    if (!pendingHeartbeat || heartbeatInFlight || !hackatimeConnected) return;
+    const activity = pendingHeartbeat;
+    pendingHeartbeat = null;
+    if (Date.now() - activity.editedAt > 120000) return;
+    heartbeatInFlight = true;
+    lastHeartbeat = Date.now();
     try {
       await apiRequest("/api/hackatime/heartbeat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          file: activeName,
-          project: project.name,
-          language: languageFor(activeName),
-          lines: editor.value.split("\n").length
-        })
+        body: JSON.stringify(activity.payload)
       });
+      heartbeatFailureShown = false;
     } catch (error) {
-      showToast(error.message || "Couldn't send a Hackatime heartbeat.");
+      if (!heartbeatFailureShown) {
+        showToast(error.message || "Couldn't send a Hackatime heartbeat.");
+        heartbeatFailureShown = true;
+      }
       if (error.status === 409) setTrackingStatus(false);
+      else if ((!error.status || error.status === 429 || error.status >= 500) && !pendingHeartbeat) pendingHeartbeat = activity;
+    } finally {
+      heartbeatInFlight = false;
+      scheduleHeartbeat();
     }
   }
 
@@ -1028,13 +1122,17 @@ Your project is saved on this device. Export a backup to move it.
     $("#unsaved-dot").classList.add("visible");
     updateLines();
     updateCursor();
-    lastEdit = Date.now();
     clearTimeout(autosaveTimer);
     autosaveTimer = setTimeout(() => {
       if (dirty) saveProject();
     }, 650);
-    clearTimeout(trackingTimer);
-    trackingTimer = setTimeout(sendHeartbeat, 20000);
+    if (activeName && editor.value.trim() && hackatimeConnected) {
+      pendingHeartbeat = {
+        editedAt: Date.now(),
+        payload: { file: activeName, project: project.name, language: languageFor(activeName), lines: editor.value.split("\n").length }
+      };
+      scheduleHeartbeat();
+    }
   }
 
   function deleteActiveFile() {
@@ -1258,6 +1356,42 @@ Your project is saved on this device. Export a backup to move it.
       event.preventDefault();
       event.returnValue = "";
     }
+  });
+  window.addEventListener("online", () => {
+    if (cloudSaveFailed) queueBackendSave();
+  });
+
+  const conflictDialog = $("#sync-conflict-dialog");
+  $("#resolve-sync").addEventListener("click", () => conflictDialog.showModal());
+  $("#conflict-dismiss").addEventListener("click", () => conflictDialog.close());
+  $("#conflict-download").addEventListener("click", exportProject);
+  $("#conflict-reload").addEventListener("click", async () => {
+    if (!confirm("Discard your current edits and load the saved version?")) return;
+    try {
+      await backendSaveChain.catch(() => {});
+      const { project: saved } = await apiRequest(`/api/projects/${activeProjectId}`);
+      try { localStorage.removeItem(draftKey(activeProjectId)); } catch {}
+      conflictDialog.close();
+      openServerProject(saved);
+    } catch (error) { showToast(`Couldn't load the saved version: ${error.message}`); }
+  });
+  $("#conflict-copy").addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    try {
+      await backendSaveChain.catch(() => {});
+      const previousId = activeProjectId;
+      const body = JSON.parse(projectPayload());
+      body.name = safeProjectName(`${project.name.slice(0, 43)} copy`);
+      const { project: copy } = await apiRequest("/api/projects", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+      });
+      try { localStorage.removeItem(draftKey(previousId)); } catch {}
+      conflictDialog.close();
+      openServerProject(copy);
+      showToast("Saved as a new project.");
+    } catch (error) { showToast(`Couldn't save a copy: ${error.message}`); }
+    finally { button.disabled = false; }
   });
 
   renderFiles();

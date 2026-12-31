@@ -115,6 +115,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 kbd { border: 1px solid #393a40; border-radius: 4px; background: #202126; padding: 2px 5px; color: #aaaab2; font: 9px var(--mono); }
 .statusbar { height: 25px; flex: 0 0 25px; display: flex; justify-content: space-between; align-items: center; padding: 0 12px; background: #1b1c20; border-top: 1px solid var(--line); color: #bdbdc4; font: 9px var(--mono); }
 .status-left, .status-right { display: flex; align-items: center; gap: 16px; }
+#resolve-sync { margin: 0; }
+#sync-conflict-dialog .dialog-actions { flex-wrap: wrap; }
 .status-branch { color: #c7c7ce; }
 .status-sync { color: #93939c; }
 .sync-dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; margin-right: 5px; background: var(--green); vertical-align: 1px; }

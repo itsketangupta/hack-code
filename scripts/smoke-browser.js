@@ -84,6 +84,44 @@ async function main() {
     assert.equal((await cloudSave).status(), 200);
     await noLocalStorage.getByText("Synced to your account", { exact: true }).waitFor();
     await noLocalStorage.close();
+    const firstEditor = await browser.newPage();
+    const secondEditor = await browser.newPage();
+    for (const editor of [firstEditor, secondEditor]) {
+      await editor.context().addCookies([{ name: "hack_code_session", value: "browser-session", url: origin }]);
+    }
+    const heartbeats = [];
+    await firstEditor.route("**/api/me", async (route) => {
+      const response = await route.fetch();
+      await route.fulfill({ response, json: { ...await response.json(), hackatimeConnected: true } });
+    });
+    await firstEditor.route("**/api/hackatime/heartbeat", async (route) => {
+      heartbeats.push(route.request().postDataJSON());
+      await route.fulfill({ status: 202, json: { accepted: true } });
+    });
+    for (const editor of [firstEditor, secondEditor]) {
+      await editor.goto(origin + "/editor/");
+      await editor.locator(".file-item").filter({ hasText: "main.js" }).click();
+    }
+    const firstSave = firstEditor.waitForResponse((response) => response.request().method() === "PUT" &&
+      response.url().includes("/api/projects/") && response.request().postData().includes("firstDevice"));
+    await firstEditor.locator("#code-editor").fill("const firstDevice = true;\n");
+    assert.equal((await firstSave).status(), 200);
+    assert.equal(heartbeats.length, 1);
+    assert.equal(heartbeats[0].file, "main.js");
+    assert.equal(Object.values(heartbeats[0]).some((value) => String(value).includes("firstDevice")), false);
+    await firstEditor.locator("#code-editor").fill("const firstDevice = false;\n");
+    const secondSave = firstEditor.waitForResponse((response) => response.request().method() === "PUT" &&
+      response.url().includes("/api/projects/") && response.request().postData().includes("firstDevice = false"));
+    assert.equal((await secondSave).status(), 200);
+    assert.equal(heartbeats.length, 1);
+    await secondEditor.locator("#code-editor").fill("const secondDevice = true;\n");
+    await secondEditor.locator("#sync-conflict-dialog").waitFor();
+    const copy = secondEditor.waitForResponse((response) => response.url().endsWith("/api/projects") && response.request().method() === "POST");
+    await secondEditor.locator("#conflict-copy").click();
+    assert.equal((await copy).status(), 201);
+    await secondEditor.locator("#sync-conflict-dialog").waitFor({ state: "hidden" });
+    await firstEditor.close();
+    await secondEditor.close();
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await mobile.context().addCookies([{ name: "hack_code_session", value: "browser-session", url: origin }]);
     await mobile.goto(origin + "/editor/");

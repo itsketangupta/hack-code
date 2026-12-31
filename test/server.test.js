@@ -12,6 +12,24 @@ let server;
 let origin;
 let tempDir;
 
+test("concurrent project saves reject stale revisions", async () => {
+  const headers = { Cookie: "hack_code_session=test-session", "Content-Type": "application/json" };
+  const create = await fetch(`${origin}/api/projects`, {
+    method: "POST", headers, body: JSON.stringify({ name: "Revision test", files: [] })
+  });
+  assert.equal(create.status, 201);
+  const { project } = await create.json();
+  assert.equal(project.revision, 1);
+  const save = (content) => fetch(`${origin}/api/projects/${project.id}`, {
+    method: "PUT", headers, body: JSON.stringify({ name: project.name, revision: 1,
+      files: [{ name: "main.js", content }] })
+  });
+  const results = await Promise.all([save("first"), save("second")]);
+  assert.deepEqual(results.map((response) => response.status).sort(), [200, 409]);
+  const saved = await fetch(`${origin}/api/projects/${project.id}`, { headers });
+  assert.equal((await saved.json()).project.revision, 2);
+});
+
 before(async () => {
   tempDir = await fs.mkdtemp(path.join(os.tmpdir(), "hack-code-test-"));
   server = createServer({
@@ -176,6 +194,7 @@ test("authenticated project CRUD persists files and isolates account ownership",
       headers: ownerHeaders,
       body: JSON.stringify({
         name: "renamed-project",
+        revision: created.revision,
         folders: ["web"],
         files: [{ name: "web/main.js", content: "updated\n" }]
       })

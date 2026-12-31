@@ -739,7 +739,7 @@ function createServer(options = {}) {
       const project = await updateUserRecord(session.user.id, (record) => {
         if (record.projects.length >= MAX_PROJECTS_PER_USER) throw new HttpError(400, `You can keep up to ${MAX_PROJECTS_PER_USER} projects.`);
         const now = new Date().toISOString();
-        const created = { id: crypto.randomUUID(), name, files, folders, createdAt: now, updatedAt: now };
+        const created = { id: crypto.randomUUID(), revision: 1, name, files, folders, createdAt: now, updatedAt: now };
         record.user = session.user;
         record.projects.push(created);
         return created;
@@ -763,10 +763,19 @@ function createServer(options = {}) {
         const project = await updateUserRecord(session.user.id, (record) => {
           const current = record.projects.find((item) => item.id === projectId);
           if (!current) throw new HttpError(404, "Project not found.");
+          const revision = current.revision || 0;
+          if (body.revision === undefined) throw new HttpError(428, "Refresh the editor before saving this project.");
+          if (!Number.isSafeInteger(body.revision) || body.revision < 0) {
+            throw new HttpError(400, "Project revision must be a nonnegative integer.");
+          }
+          if (body.revision !== revision) {
+            throw new HttpError(409, "This project has a newer saved version.");
+          }
           current.name = safeProjectName(body.name);
           current.files = validateFiles(body.files, current.files);
           current.folders = validateFolders(body.folders === undefined ? (current.folders || []) : body.folders, current.files);
           current.updatedAt = new Date().toISOString();
+          current.revision = revision + 1;
           record.user = session.user;
           return current;
         });

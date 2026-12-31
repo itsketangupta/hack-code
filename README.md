@@ -17,6 +17,7 @@ Open http://localhost:4173 for the landing page. Sign in with Hack Club to open 
 - Create, rename, delete, import, and download files and folders. Folder imports preserve paths and support text and binary files.
 - The language catalog contains 596 language and file-format entries. Common languages use a small Prism bundle. Additional TextMate grammars load only when needed. The JavaScript regex engine can fall back to plain text for unsupported grammar patterns. Very large files also use plain text to keep editing responsive.
 - Signed-in projects sync to the server across devices. Export a `.hackcode.json` backup to transfer a project.
+- Autosave keeps a local draft for the current browser tab and retries temporary cloud failures with increasing delays. If another device saves first, sync pauses and you can save a copy, download a backup, or load the saved version. Refresh older editor tabs before saving after this update.
 - Publish a file, folder, or project to an existing GitHub branch. The dialog accepts a GitHub token with repository contents access for that request. Published paths remain relative to the project, optionally under a destination folder. Existing files at those paths are updated, and other repository files are preserved. Empty folders cannot be represented in Git.
 - The editor does not execute code. Cloud projects allow 500 files, 600 KiB per file, and 3 MiB total.
 
@@ -27,7 +28,7 @@ Copy `.env.example` to `.env` and configure the Hack Club Auth and Hackatime app
 - `/auth/hackclub/callback`
 - `/auth/hackatime/callback`
 
-Hackatime requires the `read` and approved `api_keys` scopes. Sign in with Hack Club, then connect Hackatime in the editor. Heartbeats include project and file metadata, never source contents.
+Hackatime requires the `read` and approved `api_keys` scopes. Sign in with Hack Club, then connect Hackatime in the editor. The editor sends a heartbeat on the first edit and at most once per minute while edits continue. Temporary failures are retried while activity is recent. Heartbeats include project and file metadata, never source contents.
 
 Keep `DATA_DIR` on persistent storage. Back up that directory to retain account projects and integration data. The server loads `.env` at startup.
 

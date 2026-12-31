@@ -140,19 +140,28 @@ Your project is saved on this device. Export a backup to move it.
   }
 
   function saveProject() {
+    let savedLocally = false;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
-      dirty = false;
-      $("#unsaved-dot").classList.remove("visible");
-      $("#status-project").textContent = project.name;
-      $("#save-state-label").textContent = backendMode ? "Saved locally · syncing" : "Saved on this device";
-      queueBackendSave();
-      return true;
+      savedLocally = true;
     } catch (error) {
-      console.error("Could not save the project locally:", error);
-      showToast("Couldn't save on this device. Export a project backup instead.");
-      return false;
+      console.warn("Could not save the project locally:", error);
     }
+    const canSync = backendMode && Boolean(activeProjectId);
+    if (savedLocally || canSync) {
+      if (savedLocally) {
+        dirty = false;
+        $("#unsaved-dot").classList.remove("visible");
+      }
+      $("#status-project").textContent = project.name;
+      $("#save-state-label").textContent = canSync ? "Syncing to your account…" : "Saved on this device";
+      if (canSync) queueBackendSave();
+      return true;
+    }
+    dirty = true;
+    $("#save-state-label").textContent = "Not saved";
+    showToast("Couldn't save on this device. Export a project backup instead.");
+    return false;
   }
 
   async function apiRequest(url, options = {}) {
@@ -180,7 +189,11 @@ Your project is saved on this device. Export a backup to move it.
       headers: { "Content-Type": "application/json" },
       body: snapshot
     });
-    if (activeProjectId === projectId) $("#save-state-label").textContent = "Synced to your account";
+    if (activeProjectId === projectId && projectPayload() === snapshot) {
+      dirty = false;
+      $("#unsaved-dot").classList.remove("visible");
+      $("#save-state-label").textContent = "Synced to your account";
+    }
   }
 
   function queueBackendSave() {
@@ -1226,7 +1239,10 @@ Your project is saved on this device. Export a backup to move it.
       if (event.shiftKey) exportProject();
       else {
         commitEditor();
-        showToast("Saved on this device.");
+        if (backendMode && activeProjectId) {
+          flushBackendSave().then(() => showToast("Synced to your account."))
+            .catch((error) => showToast(`Cloud save failed: ${error.message}`));
+        } else if (!dirty) showToast("Saved on this device.");
       }
     } else if (mod && event.key.toLowerCase() === "n") {
       event.preventDefault();
@@ -1236,12 +1252,15 @@ Your project is saved on this device. Export a backup to move it.
       findFile();
     }
   });
-  window.addEventListener("beforeunload", () => {
+  window.addEventListener("beforeunload", (event) => {
     if (dirty) commitEditor();
+    if (dirty) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
   });
 
   renderFiles();
-  saveProject();
   showWelcome();
   updateAccountButton();
   setTrackingStatus(false);

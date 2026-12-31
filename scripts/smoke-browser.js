@@ -71,6 +71,19 @@ async function main() {
     await page.locator("#publish-submit").click();
     await page.locator("#publish-dialog").waitFor({ state: "hidden" });
     assert.deepEqual(errors, []);
+    const noLocalStorage = await browser.newPage();
+    await noLocalStorage.context().addCookies([{ name: "hack_code_session", value: "browser-session", url: origin }]);
+    await noLocalStorage.addInitScript(() => {
+      Storage.prototype.setItem = () => { throw new DOMException("Storage unavailable", "QuotaExceededError"); };
+    });
+    await noLocalStorage.goto(origin + "/editor/");
+    await noLocalStorage.locator(".file-item").filter({ hasText: "main.js" }).click();
+    const cloudSave = noLocalStorage.waitForResponse((response) => response.url().includes("/api/projects/") &&
+      response.request().method() === "PUT" && response.request().postData().includes("storageFallbackTest"));
+    await noLocalStorage.locator("#code-editor").fill("const storageFallbackTest = true;\n");
+    assert.equal((await cloudSave).status(), 200);
+    await noLocalStorage.getByText("Synced to your account", { exact: true }).waitFor();
+    await noLocalStorage.close();
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     await mobile.context().addCookies([{ name: "hack_code_session", value: "browser-session", url: origin }]);
     await mobile.goto(origin + "/editor/");

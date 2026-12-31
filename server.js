@@ -6,6 +6,7 @@ const fsSync = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { publishToGitHub } = require("./github-publish");
+const { githubWorkspace } = require("./github-workspace");
 
 const APP_DIR = __dirname;
 const STATIC_FILES = new Map([
@@ -26,6 +27,8 @@ const STATIC_FILES = new Map([
   ["/syntax/compat.js", ["syntax/compat.js", "text/javascript; charset=utf-8"]],
   ["/syntax/manifest.json", ["syntax/manifest.json", "application/json; charset=utf-8"]],
   ["/styles.css", ["styles.css", "text/css; charset=utf-8"]],
+  ["/workspace.css", ["workspace.css", "text/css; charset=utf-8"]],
+  ["/workspace-ui.js", ["workspace-ui.js", "text/javascript; charset=utf-8"]],
   ["/manifest.json", ["manifest.json", "application/manifest+json; charset=utf-8"]],
   ["/service-worker.js", ["service-worker.js", "text/javascript; charset=utf-8"]],
   ["/icon.svg", ["icon.svg", "image/svg+xml"]]
@@ -683,12 +686,29 @@ function createServer(options = {}) {
         "Content-Disposition": `attachment; filename="${filename}"` });
       return res.end(data);
     }
+    if (req.method === "POST" && pathname === "/api/github/workspace") {
+      requireOrigin(req);
+      requireUser(req, res);
+      const body = await readJsonBody(req);
+      try {
+        const result = await githubWorkspace(body);
+        return sendJson(res, 200, result);
+      } catch (error) {
+        if (error.status) throw new HttpError(error.status, error.message);
+        throw error;
+      }
+    }
     if (req.method === "POST" && pathname === "/api/publish/github") {
       requireOrigin(req);
       const body = await readJsonBody(req);
       const files = validateFiles(body.files);
+      const deletedPaths = Array.isArray(body.deletedPaths) ? body.deletedPaths.map(safeFileName) : [];
+      if (deletedPaths.length > MAX_FILES_PER_PROJECT || new Set(deletedPaths).size !== deletedPaths.length ||
+          deletedPaths.some((name) => files.some((file) => file.name === name))) {
+        throw new HttpError(400, "Invalid deleted file list.");
+      }
       try {
-        const result = await publishToGitHub({ ...body, files });
+        const result = await publishToGitHub({ ...body, files, deletedPaths });
         return sendJson(res, 200, result);
       } catch (error) {
         if (error.status) throw new HttpError(error.status, error.message);

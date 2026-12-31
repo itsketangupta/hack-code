@@ -88,7 +88,7 @@ async function main() {
     await page.keyboard.press("F12");
     await page.locator(".quick-result").filter({ hasText: "main.js:1" }).first().waitFor();
     await page.keyboard.press("Enter");
-    await page.locator("#editor-settings").click();
+    await page.locator("#activity-settings").click();
     await page.locator("#setting-indent").selectOption("4");
     assert.equal(await page.locator("#editor-wrap.indent-4").count(), 1);
     await page.locator("#setting-indent").selectOption("2");

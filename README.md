@@ -26,6 +26,12 @@ Open http://localhost:4173 for the landing page. Sign in with Hack Club to open 
 - Publish a file, folder, or project to an existing GitHub branch. The dialog accepts a GitHub token with repository contents access for that request. Published paths remain relative to the project, optionally under a destination folder. Existing files at those paths are updated, and other repository files are preserved. Empty folders cannot be represented in Git.
 - The editor does not execute code. Cloud projects allow 500 files, 600 KiB per file, and 3 MiB total.
 
+## Explorer and GitHub
+
+Explorer shows the project tree, Outline and session Timeline. Use the activity bar for Search and Source Control, the gear for settings, and the Explorer menu for project actions. The command palette also includes import and integration commands.
+
+In Source Control, connect with a GitHub personal access token that can read the selected repository and write its contents for pushes. Clone a branch into a new cloud project or link the current project to an existing branch. Changes can be committed and pushed together. Pulling requires a clean working tree, and discarding replaces local files with the selected GitHub branch after confirmation. GitHub links are remembered on the current device. The token is held only for the current editor session.
+
 ## Hack Club and Hackatime
 
 Copy `.env.example` to `.env` and configure the Hack Club Auth and Hackatime app credentials. Set `APP_ORIGIN` to the exact public origin. Register these callback paths with the respective OAuth apps.
@@ -61,6 +67,6 @@ The native builds workflow can build all three platforms on GitHub Actions. Copy
 
 ## Checks and credits
 
-Run `npm test` for server tests, `node scripts/smoke-browser.js` for browser checks, and `npm run test:languages` to exercise all catalog entries in a browser. The language check verifies grammar loading, text preservation, filename detection, representative syntax colors, and the language-mode picker. Microsoft Edge is required by default. Set `BROWSER_CHANNEL` to another Playwright Chromium channel if needed.
+Run `node scripts/smoke-workspace.js` for Explorer and GitHub workflow browser checks. GitHub responses are simulated in these checks. Run `npm test` for server tests, `node scripts/smoke-browser.js` for browser checks, and `npm run test:languages` to exercise all catalog entries in a browser. The language check verifies grammar loading, text preservation, filename detection, representative syntax colors, and the language-mode picker. Microsoft Edge is required by default. Set `BROWSER_CHANNEL` to another Playwright Chromium channel if needed.
 
 Language assets use [Prism](https://prismjs.com/), [Starry Night](https://github.com/wooorm/starry-night), [Shiki](https://shiki.style/), [Devicon](https://devicon.dev/), and [VSCode Icons](https://github.com/vscode-icons/vscode-icons). License notices are included with the bundled assets.

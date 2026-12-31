@@ -60,6 +60,7 @@ Your project is saved on this device. Export a backup to move it.
   let project = loadProject();
   const collapsedFolders = new Set();
   let activeFolder = "";
+  let workspaceUI;
   let activeName = null;
   let dirty = false;
   let toastTimer;
@@ -633,11 +634,12 @@ Your project is saved on this device. Export a backup to move it.
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }))
       .forEach((file) => renderFile(file, 0));
     updateProjectLabels();
+    workspaceUI?.refresh();
   }
 
   function updateProjectLabels() {
     $("#project-name").textContent = project.name;
-    $("#folder-label").textContent = project.name.toUpperCase();
+    $("#folder-label").textContent = project.name;
     $("#breadcrumb-project").textContent = project.name;
     $("#status-project").textContent = project.name;
   }
@@ -1332,6 +1334,11 @@ Your project is saved on this device. Export a backup to move it.
       ["Go to line", () => openQuick("line")],
       ["Go to symbol", () => openQuick("symbols")],
       ["Editor settings", openEditorSettings],
+      ["Connect Hackatime", handleHackatimeButton],
+      ["Hack Club Nest", () => nestDialog.showModal()],
+      ["Import files", () => $("#file-input").click()],
+      ["Import project folder", () => $("#folder-input").click()],
+      ["Open project backup", () => $("#project-input").click()],
       ["Save project", () => { commitEditor(); if (backendMode) flushBackendSave().then(() => showToast("Synced to your account.")).catch((error) => showToast(error.message)); }],
       ["Download project backup", exportProject]
     ];
@@ -1550,7 +1557,7 @@ Your project is saved on this device. Export a backup to move it.
     });
   }
   $("#settings-close").addEventListener("click", () => $("#editor-settings-dialog").close());
-  $("#editor-settings").addEventListener("click", openEditorSettings);
+
   applyEditorPreferences();
 
   function closeSplit() {
@@ -2201,16 +2208,10 @@ Your project is saved on this device. Export a backup to move it.
   });
   $("#account-button").addEventListener("click", handleAccountButton);
   $("#hackatime-button").addEventListener("click", handleHackatimeButton);
-  $("#sidebar-hackatime-button").addEventListener("click", handleHackatimeButton);
-  $("#nest-sync-button").addEventListener("click", () => nestDialog.showModal());
-  $("#activity-nest-button").addEventListener("click", () => nestDialog.showModal());
-  $("#activity-explorer").addEventListener("click", (event) => {
-    const collapsed = workbench.classList.toggle("explorer-collapsed");
-    event.currentTarget.setAttribute("aria-pressed", String(!collapsed));
-  });
-  $("#activity-find-file").addEventListener("click", findFile);
-  $("#activity-search").addEventListener("click", () => openQuick("search"));
-  $("#workspace-search").addEventListener("click", () => openQuick("search"));
+
+
+
+
   $("#workspace-commands").addEventListener("click", () => openQuick("commands"));
   async function handleHackatimeButton() {
     if (!hackatimeConnected) {
@@ -2232,7 +2233,7 @@ Your project is saved on this device. Export a backup to move it.
     const open = $("#sidebar").classList.toggle("open");
     $("#menu-button").setAttribute("aria-expanded", String(open));
   });
-  $("#project-folder").addEventListener("click", () => {
+  $("#choose-project-button").addEventListener("click", () => {
     if (backendMode) {
       chooseServerProject().catch((error) => showToast(`Couldn't open project: ${error.message}`));
       return;
@@ -2457,6 +2458,43 @@ Your project is saved on this device. Export a backup to move it.
     finally { button.disabled = false; }
   });
 
+  workspaceUI = window.HackWorkspaceUI.init({
+    getState: () => ({
+      id: activeProjectId, name: project.name, active: activeName,
+      files: project.files.map((file) => file.name === activeName && !editor.hidden
+        ? { ...file, content: editor.value } : file)
+    }),
+    openMatch: revealMatch, openFile: selectFile, openQuick, openPublish,
+    openSettings: openEditorSettings, notify: showToast, api: apiRequest,
+    setSidebar: (open) => {
+      workbench.classList.toggle("explorer-collapsed", !open);
+      $("#sidebar").classList.toggle("open", open);
+      $("#menu-button").setAttribute("aria-expanded", String(open));
+    },
+    createProject: async (name, files) => {
+      commitEditor();
+      await flushBackendSave();
+      const { project: created } = await apiRequest("/api/projects", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, files })
+      });
+      openServerProject(created);
+      if (created.files.length) selectFile(created.files[0].name);
+      return created.id;
+    },
+    replaceFiles: (files) => {
+      project.files = files;
+      project.folders = normalizeProjectFolders([], files);
+      activeName = null;
+      activeFolder = "";
+      openTabs = [];
+      editHistory.clear();
+      viewStates.clear();
+      saveProject();
+      renderFiles();
+      if (files.length) selectFile(files[0].name);
+      else showWelcome();
+    }
+  });
   renderFiles();
   showWelcome();
   updateAccountButton();

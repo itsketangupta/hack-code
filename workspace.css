@@ -1,0 +1,72 @@
+.workbench { grid-template-columns: 48px 260px minmax(0, 1fr); }
+.workbench.explorer-collapsed { grid-template-columns: 48px 0 minmax(0, 1fr); }
+.activity-bar { padding: 7px 0; gap: 3px; background: #18191b; }
+.activity-button { width: 44px; height: 42px; border-radius: 4px; color: #85858d; }
+.activity-button svg { width: 22px; height: 22px; }
+.activity-button.active::before { inset: 4px auto 4px 0; }
+.sidebar { padding: 0; background: #191a1c; }
+.side-view { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+.sidebar-heading { height: 42px; flex: 0 0 42px; padding: 0 12px 0 18px; color: #b6b6bd; font-size: 11px; font-weight: 600; letter-spacing: .5px; }
+.explorer-actions { gap: 1px; }
+.explorer-actions .icon-button { color: #a6a6ae; }
+.explorer-menu { position: relative; }
+.explorer-menu summary { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 4px; color: #a6a6ae; cursor: pointer; font: 18px/1 var(--mono); list-style: none; }
+.explorer-menu summary::-webkit-details-marker, .explorer-section summary::-webkit-details-marker { display: none; }
+.explorer-menu summary:hover, .explorer-menu[open] summary { background: #303137; color: #eee; }
+.explorer-menu-items { position: absolute; top: 29px; right: 0; z-index: 8; min-width: 205px; padding: 5px; border: 1px solid #3c3d43; border-radius: 7px; background: #242529; box-shadow: 0 8px 24px #0008; }
+.explorer-menu-items button { display: flex; align-items: center; gap: 8px; width: 100%; height: auto; min-height: 28px; padding: 5px 9px; border: 0; border-radius: 4px; background: transparent; color: #d1d1d7; font: 12px var(--mono); text-align: left; cursor: pointer; }
+.explorer-menu-items button:hover { background: #34353b; }
+.explorer-menu-items svg { width: 14px; height: 14px; }
+.project-row { padding: 0 5px; }
+.project-folder { width: 100%; height: 30px; padding: 0 6px; gap: 6px; color: #e0e0e4; font: 600 13px "Segoe UI", sans-serif; letter-spacing: 0; }
+.project-folder .chevron { margin: 0; width: 13px; height: 13px; color: #a3a3ab; transform: rotate(90deg); }
+.project-folder[aria-expanded="false"] .chevron { transform: none; }
+.project-folder svg:not(.chevron) { color: #e8b65e; }
+.file-list { flex: 1; min-height: 0; gap: 0; padding: 2px 5px 8px; }
+.file-item, .folder-item { min-height: 25px; border-radius: 4px; color: #c5c5cc; font: 13px "Segoe UI", sans-serif; }
+.file-item { gap: 7px; }
+.file-item.active { background: #303138; color: #f3f3f5; }
+.file-type-icon, .editor-tab .file-type-icon { width: 17px; height: 17px; flex-basis: 17px; }
+.folder-item { gap: 5px; }
+.folder-action { opacity: 0; width: 19px; flex-basis: 19px; height: 22px; }
+.explorer-bottom { flex: 0 0 auto; border-top: 1px solid var(--line); }
+.explorer-section { border-bottom: 1px solid var(--line); }
+.explorer-section summary { padding: 9px 12px; color: #bdbdc5; font: 600 12px "Segoe UI", sans-serif; cursor: pointer; list-style: none; }
+.explorer-section summary::before { content: "›"; display: inline-block; margin-right: 7px; color: #9999a2; font: 16px/10px var(--mono); }
+.explorer-section[open] summary::before { transform: rotate(90deg); }
+.side-list { overflow: auto; max-height: 220px; padding: 0 7px 7px; }
+.side-list button, .repo-list button { display: block; width: 100%; border: 0; border-radius: 4px; background: transparent; color: #c9c9d0; padding: 6px 8px; text-align: left; font-size: 12px; cursor: pointer; overflow-wrap: anywhere; }
+.side-list button:hover, .repo-list button:hover, .repo-list button.selected { background: #303138; color: #fff; }
+.side-list small, .repo-list small { display: block; color: #92929c; font-size: 10px; margin-top: 2px; }
+.side-content { padding: 0 12px 14px; overflow: auto; flex: 1; min-height: 0; }
+.side-label, .source-caption { display: block; color: #a9a9b2; font-size: 11px; margin: 5px 0 6px; }
+.side-input, .source-message { width: 100%; border: 1px solid #414249; border-radius: 5px; background: #222328; color: #e3e3e8; padding: 8px; font: 12px "Segoe UI", sans-serif; }
+.side-hint { color: #9797a0; font-size: 11px; line-height: 1.5; }
+.source-block { border-top: 1px solid var(--line); margin-top: 13px; padding-top: 12px; }
+.source-title { color: #e2e2e7; font-weight: 600; font-size: 13px; overflow-wrap: anywhere; }
+.source-meta { color: #9696a0; font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.source-action { display: block; width: 100%; min-height: 30px; margin: 7px 0; border: 1px solid #42434b; border-radius: 5px; background: #27282d; color: #e3e3e8; font-size: 12px; cursor: pointer; }
+.source-action.primary { border-color: #e34258; background: #df3850; color: white; }
+.source-action:disabled { opacity: .5; cursor: default; }
+.change-heading { display: flex; align-items: center; justify-content: space-between; color: #bdbdc5; font-size: 11px; font-weight: 600; }
+.change-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 5px 0; color: #c4c4cc; font-size: 12px; overflow-wrap: anywhere; }
+.change-row b { color: #e2ad62; font: 11px var(--mono); }
+.change-row .added { color: #80c995; }
+.change-row .deleted { color: #f07987; }
+.repo-list { max-height: 180px; overflow: auto; border: 1px solid #383940; border-radius: 5px; padding: 3px; margin: 8px 0; }
+#github-repo-more { margin: 0 0 8px; }
+.sidebar-mobile-tabs { display: none; }
+@media (max-width: 1050px) {
+  .workbench { grid-template-columns: 48px 220px minmax(0, 1fr); }
+}
+@media (max-width: 650px) {
+  .workbench, .workbench.explorer-collapsed { display: flex; }
+  .sidebar { width: min(290px, 88vw); }
+  .sidebar-mobile-tabs { display: flex; gap: 3px; border-bottom: 1px solid var(--line); padding: 5px 8px; }
+  .sidebar-mobile-tabs button { flex: 1; border: 0; border-radius: 4px; background: transparent; color: #a7a7b0; padding: 7px; font-size: 12px; cursor: pointer; }
+  .sidebar-mobile-tabs button.active { background: #303138; color: white; }
+  .folder-action { opacity: 1; }
+}
+.explorer-menu-items .icon-button.small { width: 100%; height: auto; }
+.change-file { border: 0; background: transparent; color: inherit; padding: 0; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.change-file:hover { color: white; text-decoration: underline; }

@@ -4,7 +4,7 @@ function publishError(status, message) {
   return Object.assign(new Error(message), { status });
 }
 
-async function publishToGitHub({ repository, branch, prefix = "", message, token, files }, request = fetch) {
+async function publishToGitHub({ repository, branch, prefix = "", message, token, files, deletedPaths = [], expectedHead, modes = {} }, request = fetch) {
   if (typeof repository !== "string" || !/^[\w.-]+\/[\w.-]+$/.test(repository) ||
       repository.split("/").some((part) => part === "." || part === "..")) {
     throw publishError(400, "Enter a repository as owner/name.");
@@ -23,7 +23,8 @@ async function publishToGitHub({ repository, branch, prefix = "", message, token
   if (typeof message !== "string" || !message.trim() || message.length > 200) {
     throw publishError(400, "Enter a commit message of up to 200 characters.");
   }
-  if (!Array.isArray(files) || !files.length) throw publishError(400, "Select at least one file to publish.");
+  if (!modes || typeof modes !== "object") modes = {};
+  if (!Array.isArray(files) || (!files.length && !deletedPaths.length)) throw publishError(400, "Select at least one change to publish.");
   const base = `https://api.github.com/repos/${repository}`;
   async function github(path, method = "GET", body) {
     let response;
@@ -54,10 +55,11 @@ async function publishToGitHub({ repository, branch, prefix = "", message, token
   const refPath = branch.split("/").map(encodeURIComponent).join("/");
   const ref = await github(`/git/ref/heads/${refPath}`);
   const parent = ref.object.sha;
+  if (expectedHead && expectedHead !== parent) throw publishError(409, "The branch changed on GitHub. Pull the latest version before pushing.");
   const commit = await github(`/git/commits/${parent}`);
   const tree = [];
   for (const file of files) {
-    const entry = { path: prefix ? `${prefix}/${file.name}` : file.name, mode: "100644", type: "blob" };
+    const entry = { path: prefix ? `${prefix}/${file.name}` : file.name, mode: modes[file.name] === "100755" ? "100755" : "100644", type: "blob" };
     if (file.encoding === "base64") {
       const blob = await github("/git/blobs", "POST", { content: file.content, encoding: "base64" });
       entry.sha = blob.sha;
@@ -65,6 +67,9 @@ async function publishToGitHub({ repository, branch, prefix = "", message, token
       entry.content = file.content;
     }
     tree.push(entry);
+  }
+  for (const name of deletedPaths) {
+    tree.push({ path: prefix ? prefix + "/" + name : name, mode: modes[name] === "100755" ? "100755" : "100644", type: "blob", sha: null });
   }
   const nextTree = await github("/git/trees", "POST", { base_tree: commit.tree.sha, tree });
   if (nextTree.sha === commit.tree.sha) return { unchanged: true, branch, url: `https://github.com/${repository}/tree/${refPath}` };

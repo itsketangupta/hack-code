@@ -9,6 +9,7 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="manifest" href="/manifest.json">
     <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/workspace.css">
     <link rel="stylesheet" href="/syntax-colors.css">
   </head>
   <body class="awaiting-account">
@@ -41,78 +42,84 @@
 
       <main class="workbench">
         <nav class="activity-bar" aria-label="Workspace navigation">
-          <button class="activity-button active" id="activity-explorer" type="button" aria-label="Explorer" aria-pressed="true" title="Explorer">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4" width="17" height="16" rx="1.5"/><path d="M9 4v16"/></svg>
-          </button>
-          <button class="activity-button" id="activity-find-file" type="button" aria-label="Find file" title="Find file (Ctrl+P)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
-          </button>
-          <button class="activity-button" id="activity-search" type="button" aria-label="Search project" title="Search project (Ctrl+Shift+F)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13M3 10h8M3 15h6M3 20h10"/><circle cx="16" cy="14" r="4"/><path d="m19 17 3 3"/></svg>
-          </button>
+          <button class="activity-button active" id="activity-explorer" type="button" aria-label="Explorer" aria-pressed="true" title="Explorer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8l5 5v13H8zM16 3v6h5M4 7v14"/></svg></button>
+          <button class="activity-button" id="activity-search" type="button" aria-label="Search" aria-pressed="false" title="Search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button>
+          <button class="activity-button" id="activity-source" type="button" aria-label="Source Control" aria-pressed="false" title="Source Control"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="5" r="2.5"/><circle cx="7" cy="19" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M7 7.5v9M18 8.5c0 5-5 5-11 5"/></svg></button>
           <div class="activity-spacer"></div>
-          <button class="activity-button" id="activity-nest-button" type="button" aria-label="Hack Club Nest setup" title="Sync with Hack Club Nest">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H4zM8 19h8m-4-4v4M7 9h4m-4 3h7"/></svg>
-          </button>
+          <button class="activity-button" id="activity-settings" type="button" aria-label="Editor settings" title="Editor settings"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m10 3 4 0 1 3 3 1 3 3v4l-3 1-1 3-3 3h-4l-1-3-3-1-3-3v-4l3-1 1-3z"/></svg></button>
         </nav>
-        <aside class="sidebar" id="sidebar" aria-label="Project files">
-          <div class="sidebar-heading">
-            <span>EXPLORER</span>
-            <div class="explorer-actions">
-              <button class="icon-button small" id="new-file-button" type="button" aria-label="Create file" title="New file in the selected folder">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg>
+        <aside class="sidebar" id="sidebar" aria-label="Workspace sidebar">
+          <div class="sidebar-mobile-tabs" aria-label="Workspace views">
+            <button type="button" data-view="explorer">Files</button><button type="button" data-view="search">Search</button><button type="button" data-view="source">Git</button>
+          </div>
+          <section class="side-view" id="explorer-panel" aria-label="Explorer">
+            <div class="sidebar-heading"><span>EXPLORER</span>
+              <div class="explorer-actions">
+                <button class="icon-button small" id="new-file-button" type="button" aria-label="Create file" title="New file in the selected folder">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM15 3v5h4M12 11v6m-3-3h6"/></svg>
               </button>
-              <button class="icon-button small" id="new-folder-button" type="button" aria-label="Create folder" title="New folder in the selected folder">
+                <button class="icon-button small" id="new-folder-button" type="button" aria-label="Create folder" title="New folder in the selected folder">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 7 0 2 2h9v10H3zM14 12v4m-2-2h4"/></svg>
               </button>
-            </div>
-          </div>
-          <div class="project-row">
-            <button class="project-folder" id="project-folder" type="button" aria-label="Choose project">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 7 0 2 2h9v10H3z"/></svg>
-              <span id="folder-label">MY-FIRST-PROJECT</span>
-              <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
-            </button>
-            <button class="icon-button small" id="rename-project-button" type="button" aria-label="Rename project" title="Rename project">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20z"/></svg>
-            </button>
-            <button class="icon-button small danger-button" id="delete-project-button" type="button" aria-label="Delete project" title="Delete project">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
-            </button>
-          </div>
-          <div class="file-list" id="file-list" role="list"></div>
-          <div class="sidebar-spacer"></div>
-          <button class="sidebar-link" id="workspace-search" type="button">Search project</button>
-          <button class="sidebar-link" id="workspace-commands" type="button">Command palette</button>
-          <button class="sidebar-link" id="editor-settings" type="button">Editor settings</button>
-          <button class="sidebar-link" id="import-button" type="button">
+                <details class="explorer-menu"><summary aria-label="Explorer actions" title="Explorer actions">···</summary>
+                  <div class="explorer-menu-items">
+                    <button id="choose-project-button" type="button">Open or switch project</button>
+                    
+<button class="sidebar-link" id="workspace-commands" type="button">Show all commands</button>
+
+<button class="sidebar-link" id="import-button" type="button">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4M5 14v5h14v-5"/></svg>
             Import files
           </button>
-          <button class="sidebar-link" id="import-folder-button" type="button">
+<button class="sidebar-link" id="import-folder-button" type="button">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 7 0 2 2h9v10H3zM12 11v5m-2.5-2.5h5"/></svg>
             Import project folder
           </button>
-          <button class="sidebar-link" id="import-project-button" type="button">
+<button class="sidebar-link" id="import-project-button" type="button">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v3h14v-3"/></svg>
             Open project backup
           </button>
-          <button class="sidebar-link" id="nest-sync-button" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H4zM8 19h8m-4-4v4M7 9h4m-4 3h7"/></svg>
-            Sync with Hack Club Nest
-          </button>
-          <button class="sidebar-link" id="sidebar-hackatime-button" type="button">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>
-            Hackatime
-          </button>
+
+
+<button class="icon-button small" id="rename-project-button" type="button" aria-label="Rename project" title="Rename project">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.5-1 10-10a2.1 2.1 0 0 0-3-3l-10 10L4 20z"/></svg> Rename project
+            </button>
+<button class="icon-button small danger-button" id="delete-project-button" type="button" aria-label="Delete project" title="Delete project">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg> Delete project
+            </button>
+                  </div>
+                </details>
+              </div>
+            </div>
+            <div class="project-row">
+              <button class="project-folder" id="project-folder" type="button" aria-expanded="true" aria-controls="file-list">
+                <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 7 0 2 2h9v10H3z"/></svg>
+                <span id="folder-label">my-first-project</span>
+              </button>
+            </div>
+            <div class="file-list" id="file-list" role="list"></div>
+            <div class="explorer-bottom">
+              <details class="explorer-section" id="outline-section"><summary>Outline</summary><div id="outline-list" class="side-list"></div></details>
+              <details class="explorer-section" id="timeline-section"><summary>Timeline</summary><div id="timeline-list" class="side-list"></div></details>
+            </div>
+          </section>
+          <section class="side-view" id="search-panel" aria-label="Search project" hidden>
+            <div class="sidebar-heading"><span>SEARCH</span></div>
+            <div class="side-content"><label class="side-label" for="sidebar-search">Search in project</label>
+              <input id="sidebar-search" class="side-input" type="search" placeholder="Search files and text" autocomplete="off">
+              <p id="sidebar-search-count" class="side-hint" aria-live="polite">Enter at least two characters.</p>
+              <div id="sidebar-search-results" class="side-list"></div>
+            </div>
+          </section>
+          <section class="side-view" id="source-panel" aria-label="Source Control" hidden>
+            <div class="sidebar-heading"><span>SOURCE CONTROL</span><button class="icon-button small" id="source-refresh" type="button" title="Refresh changes" aria-label="Refresh changes">↻</button></div>
+            <div class="side-content" id="source-content"></div>
+          </section>
           <input id="file-input" type="file" multiple hidden>
-          <input id="folder-input" type="file" webkitdirectory multiple hidden>
-          <input id="project-input" type="file" accept=".json,application/json" hidden>
-          <div class="sidebar-footer">
-            <div class="avatar">H</div>
-            <div><strong>Hack Club</strong><span>Make something cool.</span></div>
-            <a href="https://hackclub.com" target="_blank" rel="noreferrer" aria-label="Hack Club website">↗</a>
-          </div>
+<input id="folder-input" type="file" webkitdirectory multiple hidden>
+<input id="project-input" type="file" accept=".json,application/json" hidden>
+
         </aside>
 
         <section class="editor-column" aria-label="Code editor">
@@ -196,6 +203,28 @@
       </main>
     </div>
 
+    <dialog class="setup-dialog" id="github-browser-dialog">
+      <div class="dialog-close-form"><button class="dialog-close" id="github-browser-close" type="button" aria-label="Close">×</button></div>
+      <p class="dialog-kicker">SOURCE CONTROL</p><h2 id="github-browser-title">Choose a repository</h2>
+      <p class="dialog-description" id="github-browser-description"></p>
+      <label>Filter repositories<input id="github-repo-filter" type="search" placeholder="Search repositories"></label>
+      <div id="github-repo-list" class="repo-list"></div>
+      <button class="text-button" id="github-repo-more" type="button" hidden>Load more repositories</button>
+      <label>Branch<select id="github-branch"></select></label>
+      <p class="dialog-note" id="github-browser-note" aria-live="polite"></p>
+      <div class="dialog-actions"><button class="primary-button" id="github-browser-submit" type="button" disabled>Continue</button></div>
+    </dialog>
+    <dialog class="setup-dialog" id="github-connect-dialog">
+      <form id="github-connect-form">
+        <div class="dialog-close-form"><button class="dialog-close" id="github-connect-close" type="button" aria-label="Close">×</button></div>
+        <p class="dialog-kicker">SOURCE CONTROL</p><h2>Connect GitHub</h2>
+        <p class="dialog-description">Use a GitHub personal access token with access to the repositories you want to work on. The token stays in this editor session.</p>
+        <label>GitHub token<input id="github-token" type="password" required autocomplete="off" placeholder="Personal access token"></label>
+        <p class="dialog-note" id="github-connect-note"></p>
+        <a class="dialog-help" href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noreferrer">Manage GitHub tokens ↗</a>
+        <div class="dialog-actions"><button class="primary-button" id="github-connect-submit" type="submit">Connect GitHub</button></div>
+      </form>
+    </dialog>
     <dialog class="setup-dialog publish-dialog" id="publish-dialog">
       <form id="publish-form">
         <div class="dialog-close-form"><button class="dialog-close" id="publish-close" type="button" aria-label="Close publish dialog">×</button></div>
@@ -276,6 +305,7 @@
     <script src="/languages.js" defer></script>
     <script src="/language-resolver.js" defer></script>
     <script src="/highlight.js" defer></script>
+    <script src="/workspace-ui.js" defer></script>
     <script src="/app.js" defer></script>
   </body>
 </html>

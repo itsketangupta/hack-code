@@ -47,6 +47,9 @@
           <button class="activity-button" id="activity-find-file" type="button" aria-label="Find file" title="Find file (Ctrl+P)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.5 4.5"/></svg>
           </button>
+          <button class="activity-button" id="activity-search" type="button" aria-label="Search project" title="Search project (Ctrl+Shift+F)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h13M3 10h8M3 15h6M3 20h10"/><circle cx="16" cy="14" r="4"/><path d="m19 17 3 3"/></svg>
+          </button>
           <div class="activity-spacer"></div>
           <button class="activity-button" id="activity-nest-button" type="button" aria-label="Hack Club Nest setup" title="Sync with Hack Club Nest">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v10H4zM8 19h8m-4-4v4M7 9h4m-4 3h7"/></svg>
@@ -79,6 +82,9 @@
           </div>
           <div class="file-list" id="file-list" role="list"></div>
           <div class="sidebar-spacer"></div>
+          <button class="sidebar-link" id="workspace-search" type="button">Search project</button>
+          <button class="sidebar-link" id="workspace-commands" type="button">Command palette</button>
+          <button class="sidebar-link" id="editor-settings" type="button">Editor settings</button>
           <button class="sidebar-link" id="import-button" type="button">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4M5 14v5h14v-5"/></svg>
             Import files
@@ -111,12 +117,11 @@
 
         <section class="editor-column" aria-label="Code editor">
           <div class="tabs-bar" id="tabs-bar" hidden>
-            <div class="editor-tab" id="active-tab">
-              <img class="file-type-icon language-icon" id="tab-icon" alt="" aria-hidden="true">
-              <span id="tab-name">main.js</span>
-              <span class="unsaved-dot" id="unsaved-dot" aria-label="Unsaved changes"></span>
-            </div>
+            <div class="tab-strip" id="tab-strip" role="tablist" aria-label="Open files"></div>
             <div class="tab-actions">
+              <button class="icon-button small" id="split-button" type="button" aria-label="Split editor" title="Split editor (Ctrl+\\)">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>
+              </button>
               <button class="icon-button small" id="publish-file-button" type="button" aria-label="Publish current file" title="Publish file to GitHub">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4 4 4M5 15v5h14v-5"/></svg>
               </button>
@@ -133,11 +138,37 @@
           </div>
           <div class="breadcrumb" id="breadcrumb" hidden><span id="breadcrumb-project">my-first-project</span><span class="crumb-separator">/</span><span id="breadcrumb-file">main.js</span></div>
           <div class="editor-wrap welcome-mode" id="editor-wrap">
+            <div class="find-widget" id="find-widget" hidden>
+              <div class="find-row">
+                <input id="find-input" aria-label="Find in file" placeholder="Find">
+                <button id="find-case" type="button" title="Match case" aria-pressed="false">Aa</button>
+                <span id="find-count" aria-live="polite">0 of 0</span>
+                <button id="find-prev" type="button" aria-label="Previous match">↑</button>
+                <button id="find-next" type="button" aria-label="Next match">↓</button>
+                <button id="find-close" type="button" aria-label="Close find">×</button>
+              </div>
+              <div class="find-row" id="replace-row" hidden>
+                <input id="replace-input" aria-label="Replace with" placeholder="Replace">
+                <button id="replace-next" type="button">Replace</button>
+                <button id="replace-all" type="button">All</button>
+              </div>
+            </div>
+            <div class="suggestions" id="suggestions" role="listbox" aria-label="Code suggestions" hidden></div>
             <div class="line-numbers" id="line-numbers" aria-hidden="true"></div>
             <div class="editor-surface">
               <pre class="syntax-layer" id="syntax-layer" aria-hidden="true"><code id="syntax-code"></code></pre>
               <textarea id="code-editor" aria-label="Edit code" autocomplete="off" autocapitalize="off" spellcheck="false" wrap="off" autocorrect="off"></textarea>
             </div>
+            <aside class="split-pane" id="split-pane" aria-label="Split editor" hidden>
+              <div class="split-header">
+                <select id="split-file" aria-label="Split editor file"></select>
+                <button id="split-close" type="button" aria-label="Close split editor">×</button>
+              </div>
+              <div class="split-surface">
+                <pre class="syntax-layer" id="split-highlight" aria-hidden="true"><code id="split-code"></code></pre>
+                <textarea id="split-editor" aria-label="Edit split file" autocomplete="off" autocapitalize="off" spellcheck="false" wrap="off"></textarea>
+              </div>
+            </aside>
             <div class="binary-state" id="binary-state" hidden>
               <img id="binary-preview" alt="Image preview" hidden>
               <p id="binary-description">This file is available to download or publish.</p>
@@ -211,6 +242,25 @@
       </div>
     </dialog>
 
+    <dialog class="setup-dialog" id="editor-settings-dialog">
+      <p class="dialog-kicker">WORKSPACE</p>
+      <h2>Editor settings</h2>
+      <div class="editor-settings-fields">
+        <label>Font size
+          <select id="setting-font"><option value="12">12 px</option><option value="14">14 px</option><option value="16">16 px</option><option value="18">18 px</option></select>
+        </label>
+        <label>Indent size
+          <select id="setting-indent"><option value="2">2 spaces</option><option value="4">4 spaces</option><option value="8">8 spaces</option></select>
+        </label>
+        <label class="setting-check"><input type="checkbox" id="setting-lines" checked> Show line numbers</label>
+      </div>
+      <div class="dialog-actions"><button class="primary-button" id="settings-close" type="button">Done</button></div>
+    </dialog>
+    <dialog class="quick-dialog" id="quick-dialog" aria-label="Workspace navigation">
+      <input id="quick-input" type="search" autocomplete="off" aria-label="Search">
+      <div class="quick-results" id="quick-results" role="listbox"></div>
+      <div class="quick-hint">↑ ↓ navigate · Enter select · Esc close</div>
+    </dialog>
     <dialog class="setup-dialog" id="sync-conflict-dialog">
       <p class="dialog-kicker">PROJECT SYNC</p>
       <h2>A newer version was saved</h2>

@@ -83,6 +83,161 @@ Your project is saved on this device. Export a backup to move it.
   let heartbeatFailureShown = false;
   let highlightVersion = 0;
   let highlightTimer = 0;
+  let openTabs = [];
+  const viewStates = new Map();
+  const editHistory = new Map();
+  let restoringHistory = false;
+  let multiRanges = [];
+  let multipleEditing = false;
+  let splitName = null;
+  let splitVersion = 0;
+  let splitOptionsKey = "";
+  let editorPreferences = { font: 14, indent: 2, lines: true };
+  try {
+    const saved = JSON.parse(localStorage.getItem("hack-code.editor-settings") || "{}");
+    if ([12, 14, 16, 18].includes(saved.font)) editorPreferences.font = saved.font;
+    if ([2, 4, 8].includes(saved.indent)) editorPreferences.indent = saved.indent;
+    if (typeof saved.lines === "boolean") editorPreferences.lines = saved.lines;
+  } catch {}
+
+  function setTabDirty(value) {
+    const dot = $(".editor-tab.selected .unsaved-dot");
+    if (dot) dot.classList.toggle("visible", value);
+  }
+
+  function rememberView() {
+    if (!activeName || editor.hidden) return;
+    viewStates.set(activeName, { start: editor.selectionStart, end: editor.selectionEnd,
+      top: editor.scrollTop, left: editor.scrollLeft });
+  }
+
+  function rememberTabs() {
+    if (!activeProjectId) return;
+    try {
+      sessionStorage.setItem("hack-code.tabs." + activeProjectId, JSON.stringify({ tabs: openTabs, active: activeName }));
+    } catch {}
+  }
+
+  function historyFor(name, content) {
+    if (!editHistory.has(name)) editHistory.set(name, {
+      states: [{ value: content, start: 0, end: 0 }], index: 0, kind: "", time: 0
+    });
+    return editHistory.get(name);
+  }
+
+  function rememberHistorySelection(name, element) {
+    const history = editHistory.get(name);
+    if (!history) return;
+    const state = history.states[history.index];
+    state.start = element.selectionStart;
+    state.end = element.selectionEnd;
+  }
+
+  function moveEditorState(from, to) {
+    for (const map of [editHistory, viewStates]) {
+      if (map.has(from)) { map.set(to, map.get(from)); map.delete(from); }
+    }
+  }
+
+  function recordHistory(name, value, element, kind = "") {
+    if (!name || restoringHistory) return;
+    const history = historyFor(name, value);
+    if (history.states[history.index].value === value) return;
+    const now = Date.now();
+    const state = { value, start: element.selectionStart, end: element.selectionEnd };
+    history.states.splice(history.index + 1);
+    if (kind === "insertText" && history.kind === kind && now - history.time < 600 && history.index > 0) {
+      history.states[history.index] = state;
+    } else {
+      history.states.push(state);
+      history.index++;
+      const limit = value.length > 100000 ? 20 : 100;
+      if (history.states.length > limit) { history.states.shift(); history.index--; }
+    }
+    history.kind = kind;
+    history.time = now;
+  }
+
+  function restoreHistory(direction, name = activeName, element = editor) {
+    const history = editHistory.get(name);
+    if (!history) return;
+    const next = history.index + direction;
+    if (next < 0 || next >= history.states.length) return;
+    history.index = next;
+    history.kind = "";
+    const state = history.states[next];
+    const file = project.files.find((item) => item.name === name);
+    if (!file) return;
+    restoringHistory = true;
+    try {
+      element.value = state.value;
+      element.setSelectionRange(state.start, state.end);
+      file.content = state.value;
+      if (name === activeName) {
+        if (element !== editor) editor.value = state.value;
+        changedEditor();
+      }
+      else {
+        dirty = true;
+        clearTimeout(autosaveTimer);
+        autosaveTimer = setTimeout(() => { if (dirty) saveProject(); }, 650);
+      }
+      if (name === splitName) {
+        if (element !== splitEditor) splitEditor.value = state.value;
+        highlightSplit();
+      }
+    } finally { restoringHistory = false; }
+  }
+
+  function renderTabs() {
+    openTabs = openTabs.filter((name) => project.files.some((file) => file.name === name));
+    const strip = $("#tab-strip");
+    strip.replaceChildren();
+    for (const name of openTabs) {
+      const tab = document.createElement("div");
+      tab.className = "editor-tab" + (name === activeName ? " selected" : "");
+      const select = document.createElement("button");
+      select.type = "button";
+      select.className = "tab-select";
+      select.setAttribute("role", "tab");
+      select.setAttribute("aria-selected", String(name === activeName));
+      select.title = name;
+      const icon = document.createElement("img");
+      icon.className = "file-type-icon language-icon";
+      icon.src = iconFor(name)[2];
+      icon.alt = "";
+      const label = document.createElement("span");
+      label.textContent = name.split("/").pop();
+      const dot = document.createElement("span");
+      dot.className = "unsaved-dot" + (name === activeName && dirty ? " visible" : "");
+      select.append(icon, label, dot);
+      select.addEventListener("click", () => selectFile(name));
+      const close = document.createElement("button");
+      close.type = "button";
+      close.className = "tab-close";
+      close.textContent = "×";
+      close.setAttribute("aria-label", `Close ${name}`);
+      close.addEventListener("click", () => closeTab(name));
+      tab.append(select, close);
+      strip.append(tab);
+    }
+    $(".editor-tab.selected")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+
+  function closeTab(name) {
+    const index = openTabs.indexOf(name);
+    if (index < 0) return;
+    if (name === activeName) { rememberView(); commitEditor(); }
+    openTabs.splice(index, 1);
+    if (name === activeName) {
+      activeName = null;
+      const next = openTabs[Math.min(index, openTabs.length - 1)];
+      if (next) selectFile(next);
+      else showWelcome();
+    } else renderTabs();
+    rememberTabs();
+  }
+
 
   function loadProject() {
     try {
@@ -169,7 +324,7 @@ Your project is saved on this device. Export a backup to move it.
     if (savedLocally || canSync) {
       if (savedLocally) {
         dirty = false;
-        $("#unsaved-dot").classList.remove("visible");
+        setTabDirty(false);
       }
       $("#status-project").textContent = project.name;
       $("#save-state-label").textContent = canSync
@@ -231,7 +386,7 @@ Your project is saved on this device. Export a backup to move it.
     } catch {}
     if (activeProjectId === projectId && projectPayload() === snapshot) {
       dirty = false;
-      $("#unsaved-dot").classList.remove("visible");
+      setTabDirty(false);
       $("#save-state-label").textContent = "Synced to your account";
     }
   }
@@ -329,6 +484,8 @@ Your project is saved on this device. Export a backup to move it.
   }
 
   function renderFiles() {
+    renderTabs();
+    refreshSplitOptions();
     fileList.replaceChildren();
     project.folders = normalizeProjectFolders(project.folders, project.files);
     const root = { path: "", folders: new Map(), files: [] };
@@ -469,6 +626,15 @@ Your project is saved on this device. Export a backup to move it.
   function selectFile(name) {
     const next = project.files.find((file) => file.name === name);
     if (!next) return;
+    if (next.encoding === "base64") closeSplit();
+    if (activeName === name) {
+      if (!editor.hidden) editor.focus();
+      return;
+    }
+    rememberView();
+    multiRanges = [];
+    hideSuggestions();
+    findWidget.hidden = true;
     if (activeName && dirty) {
       commitEditor();
     }
@@ -479,7 +645,9 @@ Your project is saved on this device. Export a backup to move it.
       parent = parent.includes("/") ? parent.slice(0, parent.lastIndexOf("/")) : "";
     }
     activeName = name;
+    if (!openTabs.includes(name)) openTabs.push(name);
     editor.value = next.encoding === "base64" ? "" : next.content;
+    if (next.encoding !== "base64") historyFor(name, next.content);
     editor.hidden = next.encoding === "base64";
     $("#editor-wrap").classList.toggle("binary-mode", editor.hidden);
     $("#binary-state").hidden = next.encoding !== "base64";
@@ -499,14 +667,8 @@ Your project is saved on this device. Export a backup to move it.
     $("#tabs-bar").hidden = false;
     $("#breadcrumb").hidden = false;
     $("#empty-state").hidden = true;
-    $("#active-tab").hidden = false;
-    const [, style, iconPath] = iconFor(name);
-    $("#tab-icon").src = iconPath;
-    $("#tab-icon").className = `file-type-icon language-icon ${style}`;
-    $("#tab-name").textContent = name;
     $("#breadcrumb-file").textContent = name;
     $("#language-label").textContent = languageFor(name);
-    $("#unsaved-dot").classList.remove("visible");
     dirty = false;
     renderFiles();
     updateLines();
@@ -514,6 +676,14 @@ Your project is saved on this device. Export a backup to move it.
     $("#sidebar").classList.remove("open");
     $("#menu-button").setAttribute("aria-expanded", "false");
     if (!editor.hidden) editor.focus();
+    const view = viewStates.get(name);
+    if (view && !editor.hidden) {
+      editor.setSelectionRange(view.start, view.end);
+      editor.scrollTop = view.top;
+      editor.scrollLeft = view.left;
+      updateCursor();
+    } else if (!editor.hidden) { editor.setSelectionRange(0, 0); updateCursor(); }
+    rememberTabs();
   }
 
   function updateHighlight() {
@@ -523,6 +693,21 @@ Your project is saved on this device. Export a backup to move it.
     const grammar = window.Prism?.languages[grammarName];
     syntaxLayer.hidden = editor.hidden;
     if (editor.hidden) return;
+    if (multiRanges.length > 1) {
+      const fragment = document.createDocumentFragment();
+      let offset = 0;
+      for (const range of [...multiRanges].sort((a, b) => a.start - b.start)) {
+        fragment.append(editor.value.slice(offset, range.start));
+        const mark = document.createElement("span");
+        mark.className = "multi-highlight";
+        mark.textContent = editor.value.slice(range.start, range.end) || "\u200b";
+        fragment.append(mark);
+        offset = range.end;
+      }
+      fragment.append(editor.value.slice(offset) + "\n");
+      syntaxCode.replaceChildren(fragment);
+      return;
+    }
     if (grammarName.startsWith("tm:")) {
       const source = editor.value;
       syntaxCode.textContent = source + "\n";
@@ -692,6 +877,10 @@ Your project is saved on this device. Export a backup to move it.
       return;
     }
     const priorActiveName = activeName;
+    for (const name of openTabs) {
+      if (name.startsWith(oldPrefix)) moveEditorState(name, newPrefix + name.slice(oldPrefix.length));
+    }
+    openTabs = openTabs.map((name) => name.startsWith(oldPrefix) ? `${newPrefix}${name.slice(oldPrefix.length)}` : name);
     project.files = changedFiles;
     project.folders = changedFolders;
     for (const folder of Array.from(collapsedFolders)) {
@@ -708,7 +897,11 @@ Your project is saved on this device. Export a backup to move it.
     }
     saveProject();
     renderFiles();
-    if (activeName && activeName !== priorActiveName) selectFile(activeName);
+    if (activeName && activeName !== priorActiveName) {
+      const renamed = activeName;
+      activeName = null;
+      selectFile(renamed);
+    }
     showToast(`Folder renamed to ${target}.`);
   }
 
@@ -716,6 +909,9 @@ Your project is saved on this device. Export a backup to move it.
     if (!confirm(`Delete the “${folderPath}” folder and all of its files?`)) return;
     commitEditor();
     const prefix = `${folderPath}/`;
+    for (const name of Array.from(editHistory.keys())) {
+      if (name.startsWith(prefix)) { editHistory.delete(name); viewStates.delete(name); }
+    }
     const removedActiveFile = activeName && activeName.startsWith(prefix);
     project.files = project.files.filter((file) => !file.name.startsWith(prefix));
     project.folders = project.folders.filter((folder) => folder !== folderPath && !folder.startsWith(prefix));
@@ -725,7 +921,9 @@ Your project is saved on this device. Export a backup to move it.
     activeFolder = folderPath.includes("/") ? folderPath.slice(0, folderPath.lastIndexOf("/")) : "";
     if (removedActiveFile) {
       activeName = null;
-      showWelcome();
+      const next = openTabs.find((name) => project.files.some((file) => file.name === name));
+      if (next) selectFile(next);
+      else showWelcome();
     }
     saveProject();
     renderFiles();
@@ -855,6 +1053,9 @@ Your project is saved on this device. Export a backup to move it.
           files,
           folders
         };
+        openTabs = [];
+        editHistory.clear();
+        viewStates.clear();
         activeFolder = "";
         activeName = null;
         saveProject();
@@ -900,9 +1101,18 @@ Your project is saved on this device. Export a backup to move it.
       commitEditor();
       project.files = nextFiles;
       project.folders = nextFolders;
+      for (const item of imported) {
+        const name = safeRelativePath(item.name);
+        editHistory.delete(name);
+        viewStates.delete(name);
+      }
       saveProject();
       renderFiles();
-      if (activeName && project.files.some((file) => file.name === activeName)) selectFile(activeName);
+      if (activeName && project.files.some((file) => file.name === activeName)) {
+        const name = activeName;
+        activeName = null;
+        selectFile(name);
+      }
       else if (imported.length) selectFile(safeRelativePath(imported[0].name));
       showToast(`${imported.length} file${imported.length === 1 ? "" : "s"} imported. Folder structure is preserved.`);
     } catch (error) {
@@ -923,6 +1133,10 @@ Your project is saved on this device. Export a backup to move it.
 
   function showWelcome() {
     activeName = null;
+    closeSplit();
+    multiRanges = [];
+    hideSuggestions();
+    findWidget.hidden = true;
     editor.hidden = true;
     syntaxLayer.hidden = true;
     $("#binary-state").hidden = true;
@@ -930,7 +1144,7 @@ Your project is saved on this device. Export a backup to move it.
     $("#editor-wrap").classList.add("welcome-mode");
     $("#tabs-bar").hidden = true;
     $("#breadcrumb").hidden = true;
-    $("#active-tab").hidden = true;
+    renderTabs();
     $("#empty-state").hidden = false;
     $("#language-label").textContent = "Plain Text";
     lineNumbers.textContent = "";
@@ -938,11 +1152,16 @@ Your project is saved on this device. Export a backup to move it.
   }
 
   function openServerProject(serverProject) {
+    let savedTabs = null;
+    try { savedTabs = JSON.parse(sessionStorage.getItem("hack-code.tabs." + serverProject.id) || "null"); } catch {}
     clearTimeout(backendSaveTimer);
     clearTimeout(backendRetryTimer);
     cloudSaveFailed = false;
     backendRetryDelay = 2000;
     activeProjectId = serverProject.id;
+    openTabs = [];
+    viewStates.clear();
+    editHistory.clear();
     projectRevisions.set(serverProject.id, serverProject.revision || 0);
     conflictedProjects.delete(serverProject.id);
     project = {
@@ -968,6 +1187,11 @@ Your project is saved on this device. Export a backup to move it.
         }
       }
     } catch (error) { console.warn("Could not restore the local draft:", error); }
+    if (savedTabs && Array.isArray(savedTabs.tabs)) {
+      openTabs = savedTabs.tabs.filter((name) => project.files.some((file) => file.name === name));
+      if (openTabs.includes(savedTabs.active)) selectFile(savedTabs.active);
+      else renderTabs();
+    }
   }
 
   function updateAccountButton() {
@@ -1055,9 +1279,676 @@ Your project is saved on this device. Export a backup to move it.
     location.assign("/auth/hackatime");
   }
 
-  function findFile() {
-    const name = prompt(`Open a file:\n${project.files.map((file) => file.name).join("\n")}`);
-    if (name) selectFile(name);
+  const quickDialog = $("#quick-dialog");
+  const quickInput = $("#quick-input");
+  const quickResults = $("#quick-results");
+  let quickMode = "files";
+  let quickItems = [];
+  let quickIndex = 0;
+  let symbolQuery = "";
+
+  function revealMatch(name, offset, length) {
+    selectFile(name);
+    if (activeName === name && !editor.hidden) {
+      editor.setSelectionRange(offset, offset + length);
+      const line = editor.value.slice(0, offset).split("\n").length - 1;
+      const height = parseFloat(getComputedStyle(editor).lineHeight) || 24;
+      editor.scrollTop = Math.max(0, line * height - editor.clientHeight / 2);
+      editor.focus();
+      updateCursor();
+    }
+  }
+
+  function quickCommands() {
+    const commands = [
+      ["New file", () => $("#new-file-button").click()],
+      ["New folder", () => $("#new-folder-button").click()],
+      ["Open file", () => openQuick("files")],
+      ["Search project", () => openQuick("search")],
+      ["Go to line", () => openQuick("line")],
+      ["Go to symbol", () => openQuick("symbols")],
+      ["Editor settings", openEditorSettings],
+      ["Save project", () => { commitEditor(); if (backendMode) flushBackendSave().then(() => showToast("Synced to your account.")).catch((error) => showToast(error.message)); }],
+      ["Download project backup", exportProject]
+    ];
+    if (activeName) {
+      commands.push(["Close active tab", () => closeTab(activeName)]);
+      commands.push(["Rename file", renameActiveFile]);
+      commands.push(["Go to definition", () => openQuick("definition")]);
+      commands.push(["Find references", () => openQuick("references")]);
+      commands.push(["Find in file", () => openFind(false)]);
+      commands.push(["Replace in file", () => openFind(true)]);
+      commands.push(["Format document", formatDocument]);
+      commands.push(["Toggle line comment", () => editLines("comment")]);
+      commands.push(["Duplicate line", () => editLines("duplicate")]);
+      commands.push(["Move line up", () => editLines("up")]);
+      commands.push(["Move line down", () => editLines("down")]);
+      commands.push(["Delete line", () => editLines("delete")]);
+      commands.push([splitName ? "Close split editor" : "Split editor", () => splitName ? closeSplit() : openSplit()]);
+      commands.push(["Trim trailing whitespace", () => {
+        const text = editor.value.replace(/[ \t]+$/gm, "");
+        replaceRange(0, editor.value.length, text, 0, 0);
+      }]);
+    }
+    return commands.map(([label, run]) => ({ label, detail: "Command", run }));
+  }
+
+  function updateQuickResults() {
+    const query = quickInput.value.trim().toLowerCase();
+    if (quickMode === "commands") {
+      quickItems = quickCommands().filter((item) => item.label.toLowerCase().includes(query));
+    } else if (quickMode === "line") {
+      const file = project.files.find((item) => item.name === activeName && item.encoding !== "base64");
+      const lines = file ? file.content.split("\n") : [];
+      const number = Number(query);
+      if (!query && file) quickItems = [{ label: "Enter a line number", detail: `1–${lines.length}`, run: () => {} }];
+      else if (Number.isInteger(number) && number >= 1 && number <= lines.length) {
+        const offset = lines.slice(0, number - 1).reduce((sum, line) => sum + line.length + 1, 0);
+        quickItems = [{ label: `Go to line ${number}`, detail: activeName, run: () => revealMatch(activeName, offset, 0) }];
+      } else quickItems = [];
+    } else if (quickMode === "definition" || quickMode === "references") {
+      quickItems = [];
+      if (symbolQuery) {
+        for (const file of project.files) {
+          if (file.encoding === "base64") continue;
+          const positions = [];
+          if (quickMode === "definition") {
+            const declaration = /\b(?:const|let|var|function|class|def|interface|type|enum|struct|fn|func)\s+([A-Za-z_$][\w$]*)/g;
+            for (const match of file.content.matchAll(declaration)) {
+              if (match[1] === symbolQuery) positions.push(match.index + match[0].lastIndexOf(match[1]));
+            }
+          } else {
+            let offset = 0;
+            while (positions.length < 200) {
+              const start = file.content.indexOf(symbolQuery, offset);
+              if (start < 0) break;
+              const word = /[\w$]/;
+              if ((!start || !word.test(file.content[start - 1])) &&
+                  !word.test(file.content[start + symbolQuery.length] || "")) positions.push(start);
+              offset = start + symbolQuery.length;
+            }
+          }
+          for (const offset of positions) {
+            const line = file.content.slice(0, offset).split("\n").length;
+            const label = `${file.name}:${line}`;
+            if (!label.toLowerCase().includes(query)) continue;
+            quickItems.push({ label, detail: symbolQuery, run: () => revealMatch(file.name, offset, symbolQuery.length) });
+            if (quickItems.length >= 200) break;
+          }
+          if (quickItems.length >= 200) break;
+        }
+      }
+    } else if (quickMode === "symbols") {
+      quickItems = [];
+      const file = project.files.find((item) => item.name === activeName && item.encoding !== "base64");
+      if (file) {
+        const pattern = /^\s*(?:(?:export|default|async|public|private|static)\s+)*(?:function|class|def|interface|type|enum|struct|fn|func)\s+([\w$]+)/gm;
+        for (const match of file.content.matchAll(pattern)) {
+          if (!match[1].toLowerCase().includes(query)) continue;
+          const offset = match.index + match[0].lastIndexOf(match[1]);
+          const line = file.content.slice(0, offset).split("\n").length;
+          quickItems.push({ label: match[1], detail: `${activeName}:${line}`, run: () => revealMatch(activeName, offset, match[1].length) });
+          if (quickItems.length >= 200) break;
+        }
+      }
+    } else if (quickMode === "search") {
+      quickItems = [];
+      if (query.length >= 2) {
+        for (const file of project.files) {
+          if (file.encoding === "base64") continue;
+          const lines = file.content.split("\n");
+          let offset = 0;
+          for (let index = 0; index < lines.length && quickItems.length < 200; index++) {
+            const line = lines[index];
+            const column = line.toLowerCase().indexOf(query);
+            if (column >= 0) {
+              const start = offset + column;
+              quickItems.push({ label: `${file.name}:${index + 1}`, detail: line.trim().slice(0, 180),
+                run: () => revealMatch(file.name, start, query.length) });
+            }
+            offset += line.length + 1;
+          }
+          if (quickItems.length >= 200) break;
+        }
+      }
+    } else {
+      quickItems = project.files.filter((file) => file.name.toLowerCase().includes(query))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((file) => ({ label: file.name.split("/").pop(), detail: file.name, run: () => selectFile(file.name) }));
+    }
+    quickIndex = 0;
+    renderQuickResults();
+  }
+
+  function renderQuickResults() {
+    quickResults.replaceChildren();
+    for (const [index, item] of quickItems.slice(0, 200).entries()) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "quick-result";
+      button.setAttribute("role", "option");
+      button.setAttribute("aria-selected", String(index === quickIndex));
+      const label = document.createElement("span");
+      label.textContent = item.label;
+      const detail = document.createElement("small");
+      detail.textContent = item.detail;
+      button.append(label, detail);
+      button.addEventListener("click", () => runQuick(index));
+      quickResults.append(button);
+    }
+    if (!quickItems.length) {
+      const empty = document.createElement("p");
+      empty.className = "quick-hint";
+      empty.textContent = quickMode === "search" && quickInput.value.length < 2 ? "Enter at least two characters." : "No results.";
+      quickResults.append(empty);
+    }
+  }
+
+  function runQuick(index) {
+    const item = quickItems[index];
+    if (!item) return;
+    quickDialog.close();
+    item.run();
+  }
+
+  function openQuick(mode) {
+    quickMode = mode;
+    if (mode === "definition" || mode === "references") {
+      const word = wordAtCursor().word;
+      symbolQuery = /^[A-Za-z_$][\w$]*$/.test(word) ? word : "";
+    }
+    quickInput.value = "";
+    quickInput.placeholder = { files: "Go to file…", search: "Search project…", commands: "Run a command…",
+      line: "Go to line…", symbols: "Go to symbol…", definition: "Filter definitions…", references: "Filter references…" }[mode];
+    quickInput.setAttribute("aria-label", quickInput.placeholder);
+    updateQuickResults();
+    if (!quickDialog.open) quickDialog.showModal();
+    quickInput.focus();
+  }
+
+  quickInput.addEventListener("input", updateQuickResults);
+  quickDialog.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      runQuick(quickIndex);
+    } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      const count = Math.min(quickItems.length, 200);
+      if (!count) return;
+      quickIndex = (quickIndex + (event.key === "ArrowDown" ? 1 : count - 1)) % count;
+      Array.from(quickResults.children).forEach((item, index) => item.setAttribute("aria-selected", String(index === quickIndex)));
+      quickResults.children[quickIndex]?.scrollIntoView({ block: "nearest" });
+    }
+  });
+
+  function findFile() { openQuick("files"); }
+
+  const findWidget = $("#find-widget");
+  const findInput = $("#find-input");
+  const splitPane = $("#split-pane");
+  const splitEditor = $("#split-editor");
+  const splitSelect = $("#split-file");
+
+  function applyEditorPreferences() {
+    const wrap = $("#editor-wrap");
+    for (const size of [12, 14, 16, 18]) wrap.classList.toggle("font-" + size, editorPreferences.font === size);
+    for (const size of [4, 8]) wrap.classList.toggle("indent-" + size, editorPreferences.indent === size);
+    wrap.classList.toggle("no-line-numbers", !editorPreferences.lines);
+    $("#setting-font").value = String(editorPreferences.font);
+    $("#setting-indent").value = String(editorPreferences.indent);
+    $("#setting-lines").checked = editorPreferences.lines;
+  }
+
+  function openEditorSettings() { $("#editor-settings-dialog").showModal(); }
+  for (const id of ["setting-font", "setting-indent", "setting-lines"]) {
+    $("#" + id).addEventListener("change", () => {
+      editorPreferences = { font: Number($("#setting-font").value), indent: Number($("#setting-indent").value),
+        lines: $("#setting-lines").checked };
+      applyEditorPreferences();
+      try { localStorage.setItem("hack-code.editor-settings", JSON.stringify(editorPreferences)); } catch {}
+    });
+  }
+  $("#settings-close").addEventListener("click", () => $("#editor-settings-dialog").close());
+  $("#editor-settings").addEventListener("click", openEditorSettings);
+  applyEditorPreferences();
+
+  function closeSplit() {
+    splitName = null;
+    splitPane.hidden = true;
+    $("#editor-wrap").classList.remove("split-open");
+  }
+
+  function refreshSplitOptions() {
+    if (!splitName) return;
+    const files = project.files.filter((file) => file.encoding !== "base64");
+    if (!files.some((file) => file.name === splitName)) { closeSplit(); return; }
+    const key = JSON.stringify(files.map((file) => file.name));
+    if (key !== splitOptionsKey) {
+      splitOptionsKey = key;
+      splitSelect.replaceChildren(...files.map((file) => {
+        const option = document.createElement("option");
+        option.value = file.name;
+        option.textContent = file.name;
+        return option;
+      }));
+    }
+    splitSelect.value = splitName;
+  }
+
+  async function highlightSplit() {
+    const version = ++splitVersion;
+    const code = $("#split-code");
+    const source = splitEditor.value;
+    const grammarName = splitName ? languageInfo(splitName)[3] : "";
+    const grammar = window.Prism?.languages[grammarName];
+    code.textContent = source + "\n";
+    if (grammar && source.length < 100000) {
+      try { code.innerHTML = window.Prism.highlight(source, grammar, grammarName) + "\n"; } catch {}
+    } else if (grammarName.startsWith("tm:") && source.length < 100000) {
+      try {
+        const { tokenize } = await import("/syntax/engine.js");
+        const lines = await tokenize(source, Number(grammarName.slice(3)));
+        if (version !== splitVersion) return;
+        const fragment = document.createDocumentFragment();
+        lines.forEach((line, index) => {
+          if (index) fragment.append("\n");
+          for (const token of line) {
+            const span = document.createElement("span");
+            if (/^#[0-9a-f]{6}$/i.test(token.color || "")) span.className = "tm-" + token.color.slice(1).toLowerCase();
+            span.textContent = token.content;
+            fragment.append(span);
+          }
+        });
+        fragment.append("\n");
+        code.replaceChildren(fragment);
+      } catch {}
+    }
+    syncSplitScroll();
+  }
+
+  function syncSplitScroll() {
+    $("#split-highlight").scrollTop = splitEditor.scrollTop;
+    $("#split-highlight").scrollLeft = splitEditor.scrollLeft;
+  }
+
+  function loadSplit(name) {
+    const file = project.files.find((item) => item.name === name && item.encoding !== "base64");
+    if (!file) return closeSplit();
+    historyFor(name, file.content);
+    splitName = name;
+    splitPane.hidden = false;
+    $("#editor-wrap").classList.add("split-open");
+    refreshSplitOptions();
+    splitEditor.value = file.content;
+    splitEditor.scrollTop = 0;
+    splitEditor.scrollLeft = 0;
+    highlightSplit();
+  }
+
+  function openSplit() {
+    if (!activeName || editor.hidden) return;
+    const other = [...openTabs].reverse().find((name) => name !== activeName && project.files.some((file) => file.name === name && file.encoding !== "base64"));
+    loadSplit(other || activeName);
+    splitEditor.focus();
+  }
+
+  $("#split-button").addEventListener("click", openSplit);
+  $("#split-close").addEventListener("click", closeSplit);
+  splitSelect.addEventListener("change", () => loadSplit(splitSelect.value));
+  splitEditor.addEventListener("scroll", syncSplitScroll);
+  splitEditor.addEventListener("beforeinput", (event) => {
+    if (event.inputType === "historyUndo" || event.inputType === "historyRedo") {
+      event.preventDefault();
+      restoreHistory(event.inputType === "historyUndo" ? -1 : 1, splitName, splitEditor);
+    } else rememberHistorySelection(splitName, splitEditor);
+  });
+  splitEditor.addEventListener("keydown", (event) => {
+    const key = event.key.toLowerCase();
+    if ((event.ctrlKey || event.metaKey) && (key === "z" || key === "y")) {
+      event.preventDefault();
+      restoreHistory(key === "y" || event.shiftKey ? 1 : -1, splitName, splitEditor);
+    }
+  });
+  splitEditor.addEventListener("input", () => {
+    const file = project.files.find((item) => item.name === splitName);
+    if (!file) return;
+    file.content = splitEditor.value;
+    if (splitName === activeName) {
+      editor.value = file.content;
+      changedEditor();
+    } else {
+      recordHistory(splitName, file.content, splitEditor, "insertText");
+      dirty = true;
+      setTabDirty(true);
+      clearTimeout(autosaveTimer);
+      autosaveTimer = setTimeout(() => { if (dirty) saveProject(); }, 650);
+      queueActivity(splitName, file.content);
+    }
+    highlightSplit();
+  });
+  let matchCase = false;
+  let matches = [];
+  let matchIndex = -1;
+
+  function replaceRange(start, end, text, selectionStart = start, selectionEnd = start + text.length) {
+    if (!activeName || editor.hidden) return;
+    editor.focus();
+    editor.setSelectionRange(start, end);
+    rememberHistorySelection(activeName, editor);
+    const before = editor.value;
+    const inserted = document.execCommand("insertText", false, text);
+    if (!inserted && editor.value === before) {
+      editor.setRangeText(text, start, end, "end");
+      changedEditor();
+    }
+    editor.setSelectionRange(selectionStart, selectionEnd);
+    updateCursor();
+  }
+
+  async function formatDocument() {
+    if (!activeName || editor.hidden) return;
+    const name = activeName;
+    const source = editor.value;
+    const cursor = editor.selectionStart;
+    try {
+      const formatter = await import("/formatter.js");
+      if (!formatter.supports(name)) return showToast("Formatting is unavailable for this file type.");
+      const formatted = await formatter.format(name, source, editorPreferences.indent);
+      if (activeName !== name || editor.value !== source) return showToast("File changed. Run Format document again.");
+      if (formatted === source) return showToast("Document is already formatted.");
+      clearMulti();
+      hideSuggestions();
+      const next = Math.min(cursor, formatted.length);
+      replaceRange(0, source.length, formatted, next, next);
+      showToast("Document formatted.");
+    } catch (error) {
+      showToast("Couldn't format this document. Check its syntax.");
+    }
+  }
+
+  function updateMatches() {
+    matches = [];
+    matchIndex = -1;
+    const query = findInput.value;
+    if (query && activeName && !editor.hidden) {
+      const text = matchCase ? editor.value : editor.value.toLowerCase();
+      const needle = matchCase ? query : query.toLowerCase();
+      let start = 0;
+      while (matches.length < 10000) {
+        const index = text.indexOf(needle, start);
+        if (index < 0) break;
+        matches.push(index);
+        start = index + needle.length;
+      }
+      matchIndex = matches.findIndex((index) => index >= editor.selectionStart);
+      if (matchIndex < 0 && matches.length) matchIndex = 0;
+    }
+    $("#find-count").textContent = `${matchIndex < 0 ? 0 : matchIndex + 1} of ${matches.length}`;
+  }
+
+  function selectMatch(index) {
+    if (!matches.length) return;
+    matchIndex = (index + matches.length) % matches.length;
+    const start = matches[matchIndex];
+    editor.setSelectionRange(start, start + findInput.value.length);
+    const line = editor.value.slice(0, start).split("\n").length - 1;
+    const height = parseFloat(getComputedStyle(editor).lineHeight) || 24;
+    editor.scrollTop = Math.max(0, line * height - editor.clientHeight / 2);
+    $("#find-count").textContent = `${matchIndex + 1} of ${matches.length}`;
+  }
+
+  function openFind(replace = false) {
+    if (!activeName || editor.hidden) return;
+    const selection = editor.value.slice(editor.selectionStart, editor.selectionEnd);
+    if (selection && !selection.includes("\n")) findInput.value = selection;
+    findWidget.hidden = false;
+    $("#replace-row").hidden = !replace;
+    updateMatches();
+    if (matchIndex >= 0) selectMatch(matchIndex);
+    findInput.focus();
+    findInput.select();
+  }
+
+  function closeFind() {
+    findWidget.hidden = true;
+    editor.focus();
+  }
+
+  function replaceMatch(all) {
+    if (!matches.length) return;
+    const replacement = $("#replace-input").value;
+    const size = findInput.value.length;
+    if (all) {
+      let result = "";
+      let offset = 0;
+      for (const start of matches) {
+        result += editor.value.slice(offset, start) + replacement;
+        offset = start + size;
+      }
+      result += editor.value.slice(offset);
+      replaceRange(0, editor.value.length, result, 0, 0);
+    } else {
+      const start = matches[Math.max(0, matchIndex)];
+      replaceRange(start, start + size, replacement, start + replacement.length, start + replacement.length);
+    }
+    updateMatches();
+    if (!all && matches.length) selectMatch(matchIndex);
+    findInput.focus();
+  }
+
+  findInput.addEventListener("input", () => { updateMatches(); if (matchIndex >= 0) selectMatch(matchIndex); });
+  $("#find-case").addEventListener("click", (event) => {
+    matchCase = !matchCase;
+    event.currentTarget.setAttribute("aria-pressed", String(matchCase));
+    updateMatches();
+    if (matchIndex >= 0) selectMatch(matchIndex);
+  });
+  $("#find-prev").addEventListener("click", () => selectMatch(matchIndex - 1));
+  $("#find-next").addEventListener("click", () => selectMatch(matchIndex + 1));
+  $("#find-close").addEventListener("click", closeFind);
+  $("#replace-next").addEventListener("click", () => replaceMatch(false));
+  $("#replace-all").addEventListener("click", () => replaceMatch(true));
+  findWidget.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { event.preventDefault(); closeFind(); }
+    else if (event.key === "Enter" && event.target === findInput) {
+      event.preventDefault();
+      selectMatch(matchIndex + (event.shiftKey ? -1 : 1));
+    }
+  });
+
+  function lineBounds() {
+    const text = editor.value;
+    const start = editor.selectionStart;
+    let end = editor.selectionEnd;
+    if (end > start && text[end - 1] === "\n") end--;
+    const first = start === 0 ? 0 : text.lastIndexOf("\n", start - 1) + 1;
+    const next = text.indexOf("\n", end);
+    return { first, last: next < 0 ? text.length : next, start, end: editor.selectionEnd };
+  }
+
+  function commentPrefix() {
+    const ext = (activeName || "").split(".").pop().toLowerCase();
+    if (["py", "pyw", "rb", "sh", "bash", "zsh", "yaml", "yml", "toml", "r", "pl", "ps1"].includes(ext)) return "#";
+    if (["sql", "lua", "hs", "elm"].includes(ext)) return "--";
+    return "//";
+  }
+
+  function editLines(operation) {
+    if (!activeName || editor.hidden) return;
+    clearMulti();
+    const text = editor.value;
+    const { first, last, start, end } = lineBounds();
+    const block = text.slice(first, last);
+    const lines = block.split("\n");
+    if (operation === "indent" || operation === "outdent" || operation === "comment") {
+      const prefix = commentPrefix();
+      const uncomment = operation === "comment" && lines.filter((line) => line.trim())
+        .every((line) => line.trimStart().startsWith(prefix));
+      const changed = lines.map((line) => {
+        if (operation === "indent") return " ".repeat(editorPreferences.indent) + line;
+        if (operation === "outdent") return line.replace(new RegExp("^( {1," + editorPreferences.indent + "}|\\t)"), "");
+        if (!line.trim()) return line;
+        const indent = line.match(/^\s*/)[0];
+        const body = line.slice(indent.length);
+        return indent + (uncomment ? body.slice(prefix.length).replace(/^ /, "") : prefix + " " + body);
+      }).join("\n");
+      replaceRange(first, last, changed, first, first + changed.length);
+    } else if (operation === "duplicate") {
+      replaceRange(first, last, block + "\n" + block, start + block.length + 1, end + block.length + 1);
+    } else if (operation === "delete") {
+      const from = last === text.length && first > 0 ? first - 1 : first;
+      const to = last < text.length ? last + 1 : last;
+      replaceRange(from, to, "", from, from);
+    } else if (operation === "up" && first > 0) {
+      const previousStart = first < 2 ? 0 : text.lastIndexOf("\n", first - 2) + 1;
+      const previous = text.slice(previousStart, first - 1);
+      const shift = previousStart - first;
+      replaceRange(previousStart, last, block + "\n" + previous, start + shift, end + shift);
+    } else if (operation === "down" && last < text.length) {
+      const nextEnd = text.indexOf("\n", last + 1);
+      const limit = nextEnd < 0 ? text.length : nextEnd;
+      const next = text.slice(last + 1, limit);
+      const shift = next.length + 1;
+      replaceRange(first, limit, next + "\n" + block, start + shift, end + shift);
+    }
+  }
+
+  function wordAtCursor() {
+    const text = editor.value;
+    let start = editor.selectionStart;
+    let end = editor.selectionEnd;
+    if (start === end) {
+      while (start > 0 && /[\w$]/.test(text[start - 1])) start--;
+      while (end < text.length && /[\w$]/.test(text[end])) end++;
+    }
+    return { start, end, word: text.slice(start, end) };
+  }
+
+  function clearMulti() {
+    if (!multiRanges.length) return;
+    multiRanges = [];
+    updateHighlight();
+  }
+
+  function selectOccurrences(all) {
+    const initial = multiRanges[0] || wordAtCursor();
+    const word = editor.value.slice(initial.start, initial.end);
+    if (!word || word.includes("\n")) return;
+    if (!multiRanges.length) multiRanges = [{ start: initial.start, end: initial.end }];
+    const positions = [];
+    let offset = 0;
+    while (positions.length < 1000) {
+      const start = editor.value.indexOf(word, offset);
+      if (start < 0) break;
+      positions.push({ start, end: start + word.length });
+      offset = start + word.length;
+    }
+    if (all) multiRanges = positions;
+    else {
+      const last = multiRanges[multiRanges.length - 1];
+      const next = positions.find((range) => range.start >= last.end && !multiRanges.some((item) => item.start === range.start))
+        || positions.find((range) => !multiRanges.some((item) => item.start === range.start));
+      if (next) multiRanges.push(next);
+    }
+    const last = multiRanges[multiRanges.length - 1];
+    if (last) editor.setSelectionRange(last.start, last.end);
+    updateHighlight();
+  }
+
+  function editMultiple(text, deletion = "") {
+    if (multiRanges.length < 2) return false;
+    const ordered = [...multiRanges].sort((a, b) => a.start - b.start);
+    let result = "";
+    let offset = 0;
+    const next = [];
+    for (const range of ordered) {
+      let { start, end } = range;
+      if (start === end && deletion === "backward" && start > offset) start--;
+      if (start === end && deletion === "forward" && end < editor.value.length) end++;
+      if (start < offset) continue;
+      result += editor.value.slice(offset, start) + text;
+      next.push({ start: result.length, end: result.length });
+      offset = end;
+    }
+    result += editor.value.slice(offset);
+    multiRanges = next;
+    const primary = next[next.length - 1];
+    multipleEditing = true;
+    try { replaceRange(0, editor.value.length, result, primary.start, primary.end); }
+    finally { multipleEditing = false; }
+    updateHighlight();
+    return true;
+  }
+
+  const suggestionBox = $("#suggestions");
+  let suggestions = [];
+  let suggestionIndex = 0;
+  let suggestionWord = null;
+  const commonWords = ("async await break case catch class const continue default else export extends false finally for " +
+    "from function if import in interface let new null private public return static super switch this throw true try " +
+    "type undefined var while yield def elif except lambda None pass print self str int list dict").split(" ");
+
+  function hideSuggestions() {
+    suggestionBox.hidden = true;
+    suggestions = [];
+    suggestionWord = null;
+  }
+
+  function showSuggestions(force = false) {
+    if (!activeName || editor.hidden || multiRanges.length || editor.selectionStart !== editor.selectionEnd) return hideSuggestions();
+    if (!force && editor.value.length > 100000) return hideSuggestions();
+    const end = editor.selectionStart;
+    let start = end;
+    while (start > 0 && /[\w$]/.test(editor.value[start - 1])) start--;
+    const prefix = editor.value.slice(start, end);
+    if (!force && prefix.length < 2) return hideSuggestions();
+    const words = new Set(commonWords);
+    for (const word of editor.value.match(/[A-Za-z_$][\w$]*/g) || []) words.add(word);
+    suggestions = [...words].filter((word) => word !== prefix && word.toLowerCase().startsWith(prefix.toLowerCase())).slice(0, 12);
+    if (!suggestions.length) return hideSuggestions();
+    suggestionWord = { start, end };
+    suggestionIndex = 0;
+    suggestionBox.replaceChildren();
+    suggestions.forEach((word, index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "suggestion-item";
+      button.setAttribute("role", "option");
+      button.setAttribute("aria-selected", String(index === 0));
+      button.textContent = word;
+      button.addEventListener("mousedown", (event) => event.preventDefault());
+      button.addEventListener("click", () => acceptSuggestion(index));
+      suggestionBox.append(button);
+    });
+    const before = editor.value.slice(0, end).split("\n");
+    const style = getComputedStyle(editor);
+    const lineHeight = parseFloat(style.lineHeight) || 24;
+    const canvas = document.createElement("canvas");
+    const context = canvas.getContext("2d");
+    if (context) context.font = `${style.fontSize} ${style.fontFamily}`;
+    const columnWidth = context ? context.measureText(before.at(-1)).width : 0;
+    const surface = editor.getBoundingClientRect();
+    const wrap = $("#editor-wrap").getBoundingClientRect();
+    const x = surface.left - wrap.left + columnWidth - editor.scrollLeft;
+    const y = surface.top - wrap.top + before.length * lineHeight - editor.scrollTop;
+    suggestionBox.hidden = false;
+    suggestionBox.style.left = Math.max(4, Math.min(x, wrap.width - suggestionBox.offsetWidth - 8)) + "px";
+    suggestionBox.style.top = Math.max(4, Math.min(y, wrap.height - suggestionBox.offsetHeight - 4)) + "px";
+  }
+
+  function moveSuggestion(delta) {
+    if (!suggestions.length) return;
+    suggestionIndex = (suggestionIndex + delta + suggestions.length) % suggestions.length;
+    Array.from(suggestionBox.children).forEach((item, index) => item.setAttribute("aria-selected", String(index === suggestionIndex)));
+    suggestionBox.children[suggestionIndex]?.scrollIntoView({ block: "nearest" });
+  }
+
+  function acceptSuggestion(index = suggestionIndex) {
+    if (!suggestionWord || !suggestions[index]) return;
+    const { start, end } = suggestionWord;
+    const word = suggestions[index];
+    hideSuggestions();
+    replaceRange(start, end, word, start + word.length, start + word.length);
   }
 
   async function chooseServerProject() {
@@ -1115,21 +2006,31 @@ Your project is saved on this device. Export a backup to move it.
     }
   }
 
-  function changedEditor() {
+  function changedEditor(kind = "") {
     const file = project.files.find((item) => item.name === activeName);
     if (file) file.content = editor.value;
+    recordHistory(activeName, editor.value, editor, kind);
+    if (splitName === activeName && splitEditor.value !== editor.value) {
+      splitEditor.value = editor.value;
+      highlightSplit();
+    }
     dirty = true;
-    $("#unsaved-dot").classList.add("visible");
+    setTabDirty(true);
     updateLines();
     updateCursor();
+    if (!findWidget.hidden) updateMatches();
     clearTimeout(autosaveTimer);
     autosaveTimer = setTimeout(() => {
       if (dirty) saveProject();
     }, 650);
-    if (activeName && editor.value.trim() && hackatimeConnected) {
+    queueActivity(activeName, editor.value);
+  }
+
+  function queueActivity(name, content) {
+    if (name && content.trim() && hackatimeConnected) {
       pendingHeartbeat = {
         editedAt: Date.now(),
-        payload: { file: activeName, project: project.name, language: languageFor(activeName), lines: editor.value.split("\n").length }
+        payload: { file: name, project: project.name, language: languageFor(name), lines: content.split("\n").length }
       };
       scheduleHeartbeat();
     }
@@ -1139,6 +2040,8 @@ Your project is saved on this device. Export a backup to move it.
     if (!activeName || !confirm(`Delete ${activeName} from this project?`)) return;
     commitEditor();
     const previousIndex = project.files.findIndex((file) => file.name === activeName);
+    editHistory.delete(activeName);
+    viewStates.delete(activeName);
     project.files = project.files.filter((file) => file.name !== activeName);
     activeName = null;
     saveProject();
@@ -1168,17 +2071,15 @@ Your project is saved on this device. Export a backup to move it.
     }
     const file = project.files.find((item) => item.name === activeName);
     if (!file) return;
+    const previousName = activeName;
+    moveEditorState(previousName, clean);
+    openTabs = openTabs.map((tab) => tab === previousName ? clean : tab);
     file.name = clean;
-    activeName = clean;
+    activeName = null;
     project.folders = normalizeProjectFolders(project.folders, project.files);
     saveProject();
     renderFiles();
-    const [, style, iconPath] = iconFor(clean);
-    $("#tab-icon").src = iconPath;
-    $("#tab-icon").className = `file-type-icon language-icon ${style}`;
-    $("#tab-name").textContent = clean;
-    $("#breadcrumb-file").textContent = clean;
-    $("#language-label").textContent = languageFor(clean);
+    selectFile(clean);
   }
 
   async function deleteCurrentProject() {
@@ -1265,6 +2166,9 @@ Your project is saved on this device. Export a backup to move it.
     event.currentTarget.setAttribute("aria-pressed", String(!collapsed));
   });
   $("#activity-find-file").addEventListener("click", findFile);
+  $("#activity-search").addEventListener("click", () => openQuick("search"));
+  $("#workspace-search").addEventListener("click", () => openQuick("search"));
+  $("#workspace-commands").addEventListener("click", () => openQuick("commands"));
   async function handleHackatimeButton() {
     if (!hackatimeConnected) {
       connectHackatime();
@@ -1303,37 +2207,148 @@ Your project is saved on this device. Export a backup to move it.
     saveProject();
     renderFiles();
   });
-  editor.addEventListener("input", changedEditor);
+  editor.addEventListener("beforeinput", (event) => {
+    if (event.inputType === "historyUndo" || event.inputType === "historyRedo") {
+      event.preventDefault();
+      clearMulti();
+      restoreHistory(event.inputType === "historyUndo" ? -1 : 1);
+      return;
+    }
+    if (!multipleEditing) rememberHistorySelection(activeName, editor);
+    if (multipleEditing || multiRanges.length < 2 || event.isComposing) return;
+    const type = event.inputType;
+    if (type === "insertText" && event.data !== null) {
+      event.preventDefault();
+      editMultiple(event.data);
+    } else if (type === "deleteContentBackward" || type === "deleteContentForward") {
+      event.preventDefault();
+      editMultiple("", type === "deleteContentBackward" ? "backward" : "forward");
+    } else clearMulti();
+  });
+  editor.addEventListener("input", (event) => {
+    if (!multipleEditing && multiRanges.length) clearMulti();
+    changedEditor(event.inputType);
+    if (!multipleEditing && event.inputType === "insertText" && event.data && /[\w$]$/.test(event.data)) showSuggestions();
+    else hideSuggestions();
+  });
   editor.addEventListener("scroll", () => {
     lineNumbers.scrollTop = editor.scrollTop;
     syntaxLayer.scrollTop = editor.scrollTop;
     syntaxLayer.scrollLeft = editor.scrollLeft;
   });
-  editor.addEventListener("click", updateCursor);
+  editor.addEventListener("click", () => { clearMulti(); hideSuggestions(); updateCursor(); });
   editor.addEventListener("keyup", updateCursor);
+  editor.addEventListener("blur", () => setTimeout(hideSuggestions, 120));
   editor.addEventListener("keydown", (event) => {
+    if (event.isComposing) return;
+    const mod = event.ctrlKey || event.metaKey;
+    const key = event.key.toLowerCase();
+    if (!suggestionBox.hidden && ["ArrowDown", "ArrowUp", "Enter", "Tab", "Escape"].includes(event.key)) {
+      event.preventDefault();
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") moveSuggestion(event.key === "ArrowDown" ? 1 : -1);
+      else if (event.key === "Escape") hideSuggestions();
+      else acceptSuggestion();
+      return;
+    }
+    if (mod && event.code === "Space") { event.preventDefault(); showSuggestions(true); return; }
+    if (mod && key === "d" && !event.shiftKey) { event.preventDefault(); hideSuggestions(); selectOccurrences(false); return; }
+    if (mod && event.shiftKey && key === "l") { event.preventDefault(); hideSuggestions(); selectOccurrences(true); return; }
+    if (mod && key === "/") { event.preventDefault(); hideSuggestions(); editLines("comment"); return; }
+    if (mod && event.shiftKey && key === "k") { event.preventDefault(); hideSuggestions(); editLines("delete"); return; }
+    if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      event.preventDefault();
+      hideSuggestions();
+      editLines(event.shiftKey ? "duplicate" : event.key === "ArrowUp" ? "up" : "down");
+      return;
+    }
+    if (multiRanges.length > 1 && event.key === "Enter") {
+      event.preventDefault();
+      editMultiple("\n");
+      return;
+    }
+    if (mod && ["z", "y"].includes(key)) {
+      event.preventDefault();
+      clearMulti();
+      hideSuggestions();
+      restoreHistory(key === "y" || event.shiftKey ? 1 : -1);
+      return;
+    }
+    if (event.key === "Escape") { clearMulti(); hideSuggestions(); return; }
     if (event.key === "Tab") {
       event.preventDefault();
-      const start = editor.selectionStart;
-      const end = editor.selectionEnd;
-      editor.setRangeText("  ", start, end, "end");
-      changedEditor();
+      hideSuggestions();
+      if (event.shiftKey || editor.selectionStart !== editor.selectionEnd) editLines(event.shiftKey ? "outdent" : "indent");
+      else if (!editMultiple(" ".repeat(editorPreferences.indent))) replaceRange(editor.selectionStart, editor.selectionEnd, " ".repeat(editorPreferences.indent));
     } else if (event.key === "Enter") {
       const start = editor.selectionStart;
       const currentLine = editor.value.slice(0, start).split("\n").pop();
       const indent = (currentLine.match(/^\s*/) || [""])[0];
-      if (indent) {
+      const opens = /[({\[]\s*$/.test(currentLine);
+      const extra = opens ? " ".repeat(editorPreferences.indent) : "";
+      const closing = opens && /^[)}\]]/.test(editor.value.slice(editor.selectionEnd));
+      event.preventDefault();
+      const insert = "\n" + indent + extra + (closing ? "\n" + indent : "");
+      replaceRange(start, editor.selectionEnd, insert, start + 1 + indent.length + extra.length, start + 1 + indent.length + extra.length);
+    } else if (!mod && !event.altKey && multiRanges.length < 2) {
+      const pairs = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "`": "`" };
+      const start = editor.selectionStart;
+      const end = editor.selectionEnd;
+      const next = editor.value[start];
+      if (start === end && [")", "]", "}", '"', "'", "`"].includes(event.key) && next === event.key) {
         event.preventDefault();
-        editor.setRangeText(`\n${indent}`, start, editor.selectionEnd, "end");
-        changedEditor();
+        editor.setSelectionRange(start + 1, start + 1);
+        updateCursor();
+      } else if (pairs[event.key] && !(event.key === "'" && /[\w]/.test(editor.value[start - 1] || ""))) {
+        event.preventDefault();
+        const selected = editor.value.slice(start, end);
+        replaceRange(start, end, event.key + selected + pairs[event.key], start + 1, start + 1 + selected.length);
+      } else if (event.key === "Backspace" && start === end && start > 0 && pairs[editor.value[start - 1]] === next) {
+        event.preventDefault();
+        replaceRange(start - 1, start + 1, "", start - 1, start - 1);
       }
     }
   });
   document.addEventListener("keydown", (event) => {
+    if (quickDialog.open) return;
     const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
     const mod = isMac ? event.metaKey : event.ctrlKey;
-    if (mod && event.key.toLowerCase() === "s") {
+    if (event.altKey && event.shiftKey && event.key.toLowerCase() === "f" && activeName) {
       event.preventDefault();
+      event.stopPropagation();
+      formatDocument();
+    } else if (event.key === "F1" && activeName) {
+      event.preventDefault();
+      openQuick("commands");
+    } else if (event.key === "F12" && activeName && document.activeElement === editor) {
+      event.preventDefault();
+      openQuick(event.shiftKey ? "references" : "definition");
+    } else if (mod && activeName && event.key === "\\") {
+      event.preventDefault();
+      event.stopPropagation();
+      if (splitName) closeSplit(); else openSplit();
+    } else if (mod && activeName && !editor.hidden && ["f", "h"].includes(event.key.toLowerCase()) && !event.shiftKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      openFind(event.key.toLowerCase() === "h");
+    } else if (mod && activeName && event.key.toLowerCase() === "g" && !event.shiftKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      openQuick("line");
+    } else if (mod && activeName && event.shiftKey && event.key.toLowerCase() === "o") {
+      event.preventDefault();
+      event.stopPropagation();
+      openQuick("symbols");
+    } else if (mod && event.shiftKey && event.key.toLowerCase() === "p") {
+      event.preventDefault();
+      event.stopPropagation();
+      openQuick("commands");
+    } else if (mod && event.shiftKey && event.key.toLowerCase() === "f") {
+      event.preventDefault();
+      event.stopPropagation();
+      openQuick("search");
+    } else if (mod && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      event.stopPropagation();
       if (event.shiftKey) exportProject();
       else {
         commitEditor();
@@ -1347,9 +2362,14 @@ Your project is saved on this device. Export a backup to move it.
       $("#new-file-button").click();
     } else if (mod && event.key.toLowerCase() === "p") {
       event.preventDefault();
+      event.stopPropagation();
       findFile();
+    } else if (event.altKey && /^[1-9]$/.test(event.key) && openTabs[Number(event.key) - 1]) {
+      event.preventDefault();
+      event.stopPropagation();
+      selectFile(openTabs[Number(event.key) - 1]);
     }
-  });
+  }, true);
   window.addEventListener("beforeunload", (event) => {
     if (dirty) commitEditor();
     if (dirty) {

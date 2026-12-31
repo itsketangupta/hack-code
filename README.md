@@ -14,6 +14,11 @@ Open http://localhost:4173 for the landing page. Sign in with Hack Club to open 
 
 ## Editing and publishing
 
+- The editor includes file tabs, a split editor, project search, a command palette, find and replace, line navigation, and editor preferences.
+- Keyboard shortcuts include Ctrl/Cmd+P for files, Ctrl/Cmd+Shift+P for commands, Ctrl/Cmd+Shift+F for project search, Ctrl/Cmd+F or H for find or replace, Ctrl/Cmd+G for line navigation, and Ctrl/Cmd+Shift+O for symbols.
+- Use Ctrl/Cmd+D to select the next occurrence, Ctrl/Cmd+Shift+L to select all occurrences, Ctrl/Cmd+/ to toggle line comments, and Alt+Up/Down to move lines. Ctrl/Cmd+\\ toggles the split editor.
+- Alt+Shift+F formats supported JavaScript, TypeScript, JSON, HTML, CSS, Markdown, YAML, and GraphQL files locally. Undo and redo history is kept per file while the workspace is open.
+- Completions and definition/reference navigation use text found in the project. Language-server analysis, the VS Code extension host, debugger, and integrated terminal are not included.
 - Create, rename, delete, import, and download files and folders. Folder imports preserve paths and support text and binary files.
 - The language catalog contains 596 language and file-format entries. Common languages use a small Prism bundle. Additional TextMate grammars load only when needed. The JavaScript regex engine can fall back to plain text for unsupported grammar patterns. Very large files also use plain text to keep editing responsive.
 - Signed-in projects sync to the server across devices. Export a `.hackcode.json` backup to transfer a project.

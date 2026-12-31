@@ -7,6 +7,10 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 const { buildConfig, createServer } = require("../server");
 
+async function fillEditor(page, value) {
+  await page.locator("#code-editor").fill(value);
+}
+
 async function main() {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), "hack-code-browser-"));
   const sessions = new Map([["browser-session", { id: "browser-session",
@@ -45,8 +49,74 @@ async function main() {
     assert.equal((await projectCreated).status(), 201);
     await page.locator(".file-item").filter({ hasText: "main.js" }).click();
     assert.ok(await page.locator("#syntax-code .token.keyword").count());
-    await page.locator("#code-editor").fill("const answer = 42;\n");
+    await fillEditor(page, "const answer = 42;\n");
     assert.match(await page.locator("#syntax-code").innerText(), /answer/);
+    await fillEditor(page, "const answer={value:42}");
+    await page.keyboard.press("Alt+Shift+F");
+    await page.waitForFunction(() => document.querySelector("#code-editor").value.includes("value: 42"));
+    await fillEditor(page, "const answer = 42;\n");
+    await page.keyboard.press("ControlOrMeta+P");
+    await page.locator("#quick-input").fill("README");
+    await page.keyboard.press("Enter");
+    await page.locator('#tab-strip [role="tab"]').filter({ hasText: "README.md" }).waitFor();
+    assert.equal(await page.locator('#tab-strip [role="tab"]').count(), 2);
+    await page.locator('#tab-strip [role="tab"]').filter({ hasText: "main.js" }).click();
+    assert.match(await page.locator("#syntax-code").innerText(), /answer/);
+    await page.keyboard.press("ControlOrMeta+Shift+F");
+    await page.locator("#quick-input").fill("answer");
+    await page.locator(".quick-result").filter({ hasText: "main.js" }).first().click();
+    await page.keyboard.press("ControlOrMeta+Shift+P");
+    await page.locator("#quick-input").fill("Replace in file");
+    await page.keyboard.press("Enter");
+    await page.locator("#replace-input").fill("result");
+    await page.locator("#find-input").fill("answer");
+    await page.locator("#replace-all").click();
+    assert.match(await page.locator("#code-editor").inputValue(), /result/);
+    await page.locator("#find-close").click();
+    await page.locator('#tab-strip [aria-label="Close README.md"]').click();
+    assert.equal(await page.locator('#tab-strip [role="tab"]').count(), 1);
+    await fillEditor(page, "const item = 1;\nconsole.log(item);\n");
+    await page.keyboard.press("ControlOrMeta+Home");
+    for (let index = 0; index < 7; index++) await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ControlOrMeta+D");
+    await page.keyboard.press("ControlOrMeta+D");
+    await page.keyboard.insertText("value");
+    assert.equal(await page.locator("#code-editor").inputValue(), "const value = 1;\nconsole.log(value);\n");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("ControlOrMeta+Home");
+    for (let index = 0; index < 8; index++) await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("F12");
+    await page.locator(".quick-result").filter({ hasText: "main.js:1" }).first().waitFor();
+    await page.keyboard.press("Enter");
+    await page.locator("#editor-settings").click();
+    await page.locator("#setting-indent").selectOption("4");
+    assert.equal(await page.locator("#editor-wrap.indent-4").count(), 1);
+    await page.locator("#setting-indent").selectOption("2");
+    await page.locator("#settings-close").click();
+    await page.keyboard.press("ControlOrMeta+G");
+    await page.locator("#quick-input").fill("2");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.locator("#cursor-position").innerText(), "Ln 2, Col 1");
+    await page.locator("#split-button").click();
+    await page.locator("#split-file").selectOption("README.md");
+    await page.locator("#split-editor").fill("# Updated in split\n");
+    assert.match(await page.locator("#code-editor").inputValue(), /console.log/);
+    await page.locator("#split-close").click();
+    await page.keyboard.press("ControlOrMeta+P");
+    await page.locator("#quick-input").fill("README.md");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.locator("#code-editor").inputValue(), "# Updated in split\n");
+    await page.locator('#tab-strip [role="tab"]').filter({ hasText: "main.js" }).click();
+    await fillEditor(page, "const history = 1;\n");
+    await page.waitForTimeout(650);
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.insertText("// change");
+    await page.locator('#tab-strip [role="tab"]').filter({ hasText: "README.md" }).click();
+    await page.locator('#tab-strip [role="tab"]').filter({ hasText: "main.js" }).click();
+    await page.keyboard.press("ControlOrMeta+Z");
+    assert.equal(await page.locator("#code-editor").inputValue(), "const history = 1;\n");
+    await page.keyboard.press("ControlOrMeta+Shift+Z");
+    assert.match(await page.locator("#code-editor").inputValue(), /change/);
     await page.locator("#file-input").setInputFiles({
       name: "picture.png", mimeType: "image/png", buffer: Buffer.from([137, 80, 78, 71, 0, 255])
     });
@@ -80,7 +150,7 @@ async function main() {
     await noLocalStorage.locator(".file-item").filter({ hasText: "main.js" }).click();
     const cloudSave = noLocalStorage.waitForResponse((response) => response.url().includes("/api/projects/") &&
       response.request().method() === "PUT" && response.request().postData().includes("storageFallbackTest"));
-    await noLocalStorage.locator("#code-editor").fill("const storageFallbackTest = true;\n");
+    await fillEditor(noLocalStorage, "const storageFallbackTest = true;\n");
     assert.equal((await cloudSave).status(), 200);
     await noLocalStorage.getByText("Synced to your account", { exact: true }).waitFor();
     await noLocalStorage.close();
@@ -104,17 +174,17 @@ async function main() {
     }
     const firstSave = firstEditor.waitForResponse((response) => response.request().method() === "PUT" &&
       response.url().includes("/api/projects/") && response.request().postData().includes("firstDevice"));
-    await firstEditor.locator("#code-editor").fill("const firstDevice = true;\n");
+    await fillEditor(firstEditor, "const firstDevice = true;\n");
     assert.equal((await firstSave).status(), 200);
     assert.equal(heartbeats.length, 1);
     assert.equal(heartbeats[0].file, "main.js");
     assert.equal(Object.values(heartbeats[0]).some((value) => String(value).includes("firstDevice")), false);
-    await firstEditor.locator("#code-editor").fill("const firstDevice = false;\n");
+    await fillEditor(firstEditor, "const firstDevice = false;\n");
     const secondSave = firstEditor.waitForResponse((response) => response.request().method() === "PUT" &&
       response.url().includes("/api/projects/") && response.request().postData().includes("firstDevice = false"));
     assert.equal((await secondSave).status(), 200);
     assert.equal(heartbeats.length, 1);
-    await secondEditor.locator("#code-editor").fill("const secondDevice = true;\n");
+    await fillEditor(secondEditor, "const secondDevice = true;\n");
     await secondEditor.locator("#sync-conflict-dialog").waitFor();
     const copy = secondEditor.waitForResponse((response) => response.url().endsWith("/api/projects") && response.request().method() === "POST");
     await secondEditor.locator("#conflict-copy").click();

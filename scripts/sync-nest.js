@@ -10,6 +10,9 @@ const APP_DIR = path.resolve(__dirname, "..");
 const REMOTE_SUCCESS_MARKER = "__HACK_CODE_SYNC_OK__";
 const APP_FILES = [
   "app.js",
+  "formatter.js",
+  "formatter-LICENSE.txt",
+  "formatter-THIRD-PARTY-NOTICES.md",
   "github-publish.js",
   "highlight.js",
   "languages.js",

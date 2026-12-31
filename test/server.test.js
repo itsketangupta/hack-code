@@ -79,7 +79,9 @@ test("landing page, editor shell, and brand icon are served", async () => {
   assert.match(shell, /id="activity-nest-button"/);
   assert.match(shell, /class="brand-mark" src="\/icon\.svg"/);
   assert.match(shell, /id="new-folder-button"/);
-  assert.match(shell, /id="tab-icon" alt="" aria-hidden="true"/);
+  assert.match(shell, /id="tab-strip" role="tablist"/);
+  assert.match(shell, /id="split-editor" aria-label="Edit split file"/);
+  assert.match(shell, /id="find-input" aria-label="Find in file"/);
 
   const icon = await fetch(`${origin}/icon.svg`);
   assert.equal(icon.status, 200);

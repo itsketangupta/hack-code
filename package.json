@@ -9,7 +9,8 @@
     "sync:nest": "node scripts/sync-nest.js",
     "test": "node --test",
     "build:editor": "node scripts/build-editor.js",
-    "build": "npm run build:editor && node scripts/build-syntax.mjs"
+    "build:formatter": "node scripts/build-formatter.js",
+    "build": "npm run build:editor && node scripts/build-syntax.mjs && npm run build:formatter"
   },
   "engines": {
     "node": ">=20"
@@ -23,6 +24,7 @@
     "devicon": "^2.18.0",
     "esbuild": "^0.28.2",
     "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
     "prismjs": "^1.30.0"
   }
 }

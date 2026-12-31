@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "hack-code-shell-v14";
+const CACHE_NAME = "hack-code-shell-v16";
 const LANGUAGE_ICON_NAMES = [
   "bash", "c", "cplusplus", "csharp", "css3", "dart", "docker", "file", "figma", "git", "github", "go",
   "html5", "image", "java", "javascript", "json", "kotlin", "markdown", "mongodb", "nodejs", "php", "python",
@@ -34,7 +34,7 @@ self.addEventListener("fetch", (event) => {
     }));
     return;
   }
-  const onDemand = pathname.startsWith("/syntax/") || pathname.startsWith("/assets/languages/");
+  const onDemand = pathname === "/formatter.js" || pathname.startsWith("/syntax/") || pathname.startsWith("/assets/languages/");
   event.respondWith(caches.match(event.request).then(async (cached) => {
     if (cached) return cached;
     const response = await fetch(event.request);

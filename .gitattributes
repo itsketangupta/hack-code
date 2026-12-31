@@ -4,3 +4,5 @@ syntax/*.js text eol=lf
 *.exe binary
 *.apk binary
 *.dmg binary
+formatter.js -text -diff
+formatter-THIRD-PARTY-NOTICES.md whitespace=-trailing-space

@@ -16,6 +16,7 @@ const STATIC_FILES = new Map([
   ["/editor/", ["index.html", "text/html; charset=utf-8"]],
   ["/index.html", ["index.html", "text/html; charset=utf-8"]],
   ["/app.js", ["app.js", "text/javascript; charset=utf-8"]],
+  ["/formatter.js", ["formatter.js", "text/javascript; charset=utf-8"]],
   ["/languages.js", ["languages.js", "text/javascript; charset=utf-8"]],
   ["/highlight.js", ["highlight.js", "text/javascript; charset=utf-8"]],
   ["/syntax-colors.css", ["syntax-colors.css", "text/css; charset=utf-8"]],

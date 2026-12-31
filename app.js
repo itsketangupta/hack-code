@@ -47,7 +47,6 @@ Your project is saved on this device. Export a backup to move it.
   const syntaxCode = $("#syntax-code");
   const fileList = $("#file-list");
   const lineNumbers = $("#line-numbers");
-  const dialog = $("#hackatime-dialog");
   const nestDialog = $("#nest-sync-dialog");
   const workbench = $(".workbench");
   const toast = $("#toast");
@@ -845,7 +844,6 @@ Your project is saved on this device. Export a backup to move it.
     $("#hackatime-label").textContent = connected ? "Hackatime connected" : "Connect Hackatime";
     $("#hackatime-dot").classList.toggle("connected", connected);
     $("#hackatime-button").title = connected ? "Hackatime is connected" : "Connect your Hackatime account";
-    $("#disconnect-button").hidden = !connected;
   }
 
   function showWelcome() {
@@ -947,23 +945,6 @@ Your project is saved on this device. Export a backup to move it.
     } catch (error) {
       showToast(`Couldn't sign out: ${error.message}`);
     }
-  }
-
-  function openHackatimeDialog() {
-    const redirects = backendInfo && backendInfo.redirectUris;
-    $("#hackclub-redirect-uri").textContent = redirects ? redirects.hackclub : "http://localhost:4173/auth/hackclub/callback";
-    $("#hackatime-redirect-uri").textContent = redirects ? redirects.hackatime : "http://localhost:4173/auth/hackatime/callback";
-    $("#disconnect-button").hidden = !hackatimeConnected;
-    $("#connect-hackatime-button").hidden = hackatimeConnected;
-    $("#hackatime-dialog-description").textContent = hackatimeConnected
-      ? "Hackatime is linked to your Hack Club account. Code contents are never sent."
-      : "Sign in with Hack Club, then connect Hackatime. Only file path, project name, language, and line count are sent—never source code.";
-    $("#hackatime-setup-note").textContent = !backendInfo || !backendInfo.hackatimeConfigured
-      ? "Set HACKATIME_CLIENT_ID and HACKATIME_CLIENT_SECRET in .env and request the approved api_keys scope. See README for setup."
-      : !sessionUser
-        ? "Sign in with Hack Club first. Hackatime credentials stay on the server."
-        : "Hackatime credentials stay on the server. You can disconnect here or revoke access in Hackatime settings.";
-    if (!dialog.open) dialog.showModal();
   }
 
   function connectHackatime() {
@@ -1164,9 +1145,8 @@ Your project is saved on this device. Export a backup to move it.
     deleteCurrentProject().catch((error) => showToast(`Couldn't delete project: ${error.message}`));
   });
   $("#account-button").addEventListener("click", handleAccountButton);
-  $("#hackatime-button").addEventListener("click", openHackatimeDialog);
-  $("#sidebar-hackatime-button").addEventListener("click", openHackatimeDialog);
-  $("#connect-hackatime-button").addEventListener("click", connectHackatime);
+  $("#hackatime-button").addEventListener("click", handleHackatimeButton);
+  $("#sidebar-hackatime-button").addEventListener("click", handleHackatimeButton);
   $("#nest-sync-button").addEventListener("click", () => nestDialog.showModal());
   $("#activity-nest-button").addEventListener("click", () => nestDialog.showModal());
   $("#activity-explorer").addEventListener("click", (event) => {
@@ -1174,16 +1154,20 @@ Your project is saved on this device. Export a backup to move it.
     event.currentTarget.setAttribute("aria-pressed", String(!collapsed));
   });
   $("#activity-find-file").addEventListener("click", findFile);
-  $("#disconnect-button").addEventListener("click", async () => {
+  async function handleHackatimeButton() {
+    if (!hackatimeConnected) {
+      connectHackatime();
+      return;
+    }
+    if (!confirm("Disconnect Hackatime?")) return;
     try {
       const result = await apiRequest("/api/hackatime", { method: "DELETE" });
       setTrackingStatus(false);
-      dialog.close();
       showToast(result.notice || "Hackatime disconnected.");
     } catch (error) {
-      showToast(`Couldn't disconnect Hackatime: ${error.message}`);
+      showToast("Couldn't disconnect Hackatime: " + error.message);
     }
-  });
+  }
   $("#menu-button").addEventListener("click", () => {
     workbench.classList.remove("explorer-collapsed");
     $("#activity-explorer").setAttribute("aria-pressed", "true");

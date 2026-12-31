@@ -76,7 +76,7 @@ test("landing page, editor shell, and brand icon are served", async () => {
   assert.match(shell, /Welcome to Hack Code/);
   assert.match(shell, /id="activity-explorer"/);
   assert.match(shell, /id="activity-source"/);
-  assert.match(shell, /id="github-connect-dialog"/);
+  assert.match(shell, /id="github-connect-form"/);
   assert.match(shell, /class="brand-mark" src="\/icon\.svg"/);
   assert.match(shell, /id="new-folder-button"/);
   assert.match(shell, /id="tab-strip" role="tablist"/);

@@ -54,6 +54,8 @@ async function main() {
     await page.locator("#sidebar-search-results button").first().waitFor();
     await page.locator("#activity-source").click();
     await page.getByRole("button", { name: "Connect GitHub", exact: true }).click();
+    await page.locator("#github-connect-form").waitFor();
+    if (process.env.CONNECT_SCREENSHOT) await page.screenshot({ path: process.env.CONNECT_SCREENSHOT });
     await page.locator("#github-token").fill("test-token");
     await page.locator("#github-connect-submit").click();
     await page.getByRole("button", { name: "Clone repository", exact: true }).click();

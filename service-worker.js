@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "hack-code-shell-v19";
+const CACHE_NAME = "hack-code-shell-v20";
 const LANGUAGE_ICON_NAMES = [
   "bash", "c", "cplusplus", "csharp", "css3", "dart", "docker", "file", "figma", "git", "github", "go",
   "html5", "image", "java", "javascript", "json", "kotlin", "markdown", "mongodb", "nodejs", "php", "python",

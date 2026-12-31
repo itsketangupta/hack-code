@@ -174,15 +174,22 @@
       return host.api("/api/github/workspace", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ...data, action: actionName, token }) });
     }
-    const connectDialog = $("#github-connect-dialog");
     const browserDialog = $("#github-browser-dialog");
-    function connect() {
+    function closeConnect() {
       $("#github-token").value = "";
-      $("#github-connect-note").textContent = "Use a token with repository contents access for the repositories you choose.";
-      connectDialog.showModal();
+      $("#github-connect-note").textContent = "";
+      $("#github-connect-form").hidden = true;
+      $("#source-content").hidden = false;
     }
-    $("#github-connect-close").addEventListener("click", () => connectDialog.close());
-    connectDialog.addEventListener("close", () => { $("#github-token").value = ""; });
+    function connect() {
+      if (view !== "source") showView("source");
+      $("#github-token").value = "";
+      $("#github-connect-note").textContent = "";
+      $("#source-content").hidden = true;
+      $("#github-connect-form").hidden = false;
+      $("#github-token").focus();
+    }
+    $("#github-connect-close").addEventListener("click", closeConnect);
     $("#github-connect-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const candidate = $("#github-token").value.trim();
@@ -193,7 +200,7 @@
           body: JSON.stringify({ action: "connect", token: candidate }) });
         token = candidate;
         login = result.login;
-        connectDialog.close();
+        closeConnect();
         renderSource();
         host.notify("GitHub connected as " + login + ".");
       } catch (error) { $("#github-connect-note").textContent = error.message; }

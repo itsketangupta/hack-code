@@ -115,6 +115,15 @@
           <section class="side-view" id="source-panel" aria-label="Source Control" hidden>
             <div class="sidebar-heading"><span>SOURCE CONTROL</span><button class="icon-button small" id="source-refresh" type="button" title="Refresh changes" aria-label="Refresh changes">↻</button></div>
             <div class="side-content" id="source-content"></div>
+            <form class="github-connect-inline" id="github-connect-form" hidden>
+              <div class="connect-heading"><strong>Connect GitHub</strong><button id="github-connect-close" type="button" aria-label="Cancel connection">×</button></div>
+              <p>Enter your GitHub token to browse and publish repositories.</p>
+              <label for="github-token">Personal access token</label>
+              <input id="github-token" type="password" required autocomplete="off" placeholder="Paste token">
+              <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noreferrer">Manage tokens on GitHub ↗</a>
+              <p id="github-connect-note" class="connect-note" role="status" aria-live="polite"></p>
+              <button class="source-action primary" id="github-connect-submit" type="submit">Connect</button>
+            </form>
           </section>
           <input id="file-input" type="file" multiple hidden>
 <input id="folder-input" type="file" webkitdirectory multiple hidden>
@@ -214,17 +223,7 @@
       <p class="dialog-note" id="github-browser-note" aria-live="polite"></p>
       <div class="dialog-actions"><button class="primary-button" id="github-browser-submit" type="button" disabled>Continue</button></div>
     </dialog>
-    <dialog class="setup-dialog" id="github-connect-dialog">
-      <form id="github-connect-form">
-        <div class="dialog-close-form"><button class="dialog-close" id="github-connect-close" type="button" aria-label="Close">×</button></div>
-        <p class="dialog-kicker">SOURCE CONTROL</p><h2>Connect GitHub</h2>
-        <p class="dialog-description">Use a GitHub personal access token with access to the repositories you want to work on. The token stays in this editor session.</p>
-        <label>GitHub token<input id="github-token" type="password" required autocomplete="off" placeholder="Personal access token"></label>
-        <p class="dialog-note" id="github-connect-note"></p>
-        <a class="dialog-help" href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noreferrer">Manage GitHub tokens ↗</a>
-        <div class="dialog-actions"><button class="primary-button" id="github-connect-submit" type="submit">Connect GitHub</button></div>
-      </form>
-    </dialog>
+
     <dialog class="setup-dialog publish-dialog" id="publish-dialog">
       <form id="publish-form">
         <div class="dialog-close-form"><button class="dialog-close" id="publish-close" type="button" aria-label="Close publish dialog">×</button></div>

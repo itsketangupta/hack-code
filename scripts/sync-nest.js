@@ -2,6 +2,7 @@
 
 const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 
 const APP_DIR = path.resolve(__dirname, "..");
@@ -70,7 +71,7 @@ function runSsh(remote, command, input) {
   if (input !== undefined) runOptions.input = input;
   const result = spawnSync("ssh", args, runOptions);
   if (result.error) {
-    console.error(`Could not run ssh: ${result.error.message}. Install or enable the OpenSSH client.`);
+    console.error(`Could not complete ssh: ${result.error.message}. ${String(result.stderr || "").trim()}`);
     return false;
   }
   if (result.status !== 0 && !String(result.stdout || "").includes(REMOTE_SUCCESS_MARKER)) {
@@ -107,9 +108,24 @@ function main(args) {
     console.error(`Could not package the app: ${error.message}`);
     return 1;
   }
-  if (!runSsh(remote, `if [ -d ~/hack-code ]; then cp -a ~/hack-code ~/hack-code-backup-$(date +%Y%m%d-%H%M%S); fi && mkdir -p ~/hack-code && printf ${REMOTE_SUCCESS_MARKER}`)) return 1;
-  console.log("Copying the app files over SSH (excluding .env and data)...");
-  if (!runSsh(remote, `tar -xf - -C ~/hack-code && printf ${REMOTE_SUCCESS_MARKER}`, archive)) return 1;
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "hack-code-sync-"));
+  const archivePath = path.join(temporary, "app.tar");
+  const remoteArchive = `hack-code-upload-${Date.now()}-${process.pid}.tar`;
+  try {
+    fs.writeFileSync(archivePath, archive);
+    console.log("Copying the app files over SSH (excluding .env and data)...");
+    const copy = spawnSync("scp", ["-q", "-o", "BatchMode=yes", "-o", "ConnectTimeout=15",
+      archivePath, `${remote}:${remoteArchive}`], { encoding: "utf8" });
+    if (copy.error || copy.status !== 0) {
+      console.error(`Could not copy the archive: ${copy.error?.message || copy.stderr || copy.status}`);
+      return 1;
+    }
+    const deploy = `if [ -d ~/hack-code ]; then cp -a ~/hack-code ~/hack-code-backup-$(date +%Y%m%d-%H%M%S); fi && mkdir -p ~/hack-code && tar -xf ~/${remoteArchive} -C ~/hack-code && rm -f ~/${remoteArchive} && printf ${REMOTE_SUCCESS_MARKER}`;
+    if (!runSsh(remote, deploy)) return 1;
+  } finally {
+    if (fs.existsSync(archivePath)) fs.unlinkSync(archivePath);
+    fs.rmdirSync(temporary);
+  }
   if (options.restart && !runSsh(remote, `systemctl restart hack-code.service && printf ${REMOTE_SUCCESS_MARKER}`)) return 1;
   console.log(options.restart
     ? "Hack Code files synced and the systemd service restarted."

@@ -15,6 +15,7 @@
 
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
+.awaiting-account .app-shell, .awaiting-account dialog, .awaiting-account .toast { display: none !important; }
 body { margin: 0; min-width: 320px; min-height: 100vh; background: var(--bg); color: var(--text); }
 button, input, textarea { font: inherit; }
 button { color: inherit; }

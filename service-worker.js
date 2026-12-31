@@ -1,13 +1,13 @@
 "use strict";
 
-const CACHE_NAME = "hack-code-shell-v11";
+const CACHE_NAME = "hack-code-shell-v12";
 const LANGUAGE_ICON_NAMES = [
   "bash", "c", "cplusplus", "csharp", "css3", "dart", "docker", "file", "figma", "git", "github", "go",
   "html5", "image", "java", "javascript", "json", "kotlin", "markdown", "mongodb", "nodejs", "php", "python",
   "react", "ruby", "rust", "svelte", "swift", "tailwindcss", "text", "typescript", "vscode", "vuejs", "xml", "yaml", "sql"
 ];
 const APP_SHELL = [
-  "/", "/landing.css", "/landing.js", "/editor/", "/index.html", "/styles.css", "/app.js", "/languages.js", "/highlight.js", "/manifest.json", "/icon.svg",
+  "/", "/landing.css", "/landing.js", "/styles.css", "/app.js", "/languages.js", "/highlight.js", "/manifest.json", "/icon.svg",
   "/syntax-colors.css",
   ...LANGUAGE_ICON_NAMES.map((name) => `/assets/languages/${name}.svg`)
 ];
@@ -27,6 +27,13 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET" || new URL(event.request.url).origin !== self.location.origin) return;
   const pathname = new URL(event.request.url).pathname;
+  if (event.request.mode === "navigate") {
+    event.respondWith(fetch(event.request).catch(async () => {
+      if (pathname !== "/") return Response.redirect(new URL("/", self.location.origin), 303);
+      return (await caches.match("/")) || Response.error();
+    }));
+    return;
+  }
   const onDemand = pathname.startsWith("/syntax/") || pathname.startsWith("/assets/languages/");
   event.respondWith(caches.match(event.request).then(async (cached) => {
     if (cached) return cached;

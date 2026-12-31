@@ -20,7 +20,8 @@ before(async () => {
     sessionSecret: "test-only-session-secret-that-is-long-enough",
     host: "127.0.0.1",
     port: 0,
-    nodeEnv: "test"
+    nodeEnv: "test",
+    sessions: new Map([["test-session", { id: "test-session", user: { id: "test-user", name: "Test User" }, expiresAt: Date.now() + 60000 }]])
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   origin = `http://127.0.0.1:${server.address().port}`;
@@ -40,10 +41,15 @@ test("landing page, editor shell, and brand icon are served", async () => {
   assert.equal(landing.status, 200);
   const landingMarkup = await landing.text();
   assert.match(landingMarkup, /Make something/);
-  assert.match(landingMarkup, /href="\/editor\/"/);
+  assert.match(landingMarkup, /href="\/auth\/hackclub" data-editor-link/);
   assert.match(landingMarkup, /Bring the whole folder/);
 
-  const page = await fetch(`${origin}/editor/`);
+  for (const route of ["/editor", "/editor/", "/index.html"]) {
+    const guest = await fetch(origin + route, { redirect: "manual" });
+    assert.equal(guest.status, 303);
+    assert.equal(guest.headers.get("location"), "/");
+  }
+  const page = await fetch(`${origin}/editor/`, { headers: { Cookie: "hack_code_session=test-session" } });
   assert.equal(page.status, 200);
   const shell = await page.text();
   assert.match(shell, /Welcome to Hack Code/);

@@ -5,13 +5,17 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const { chromium } = require("playwright");
-const { createServer } = require("../server");
+const { buildConfig, createServer } = require("../server");
 
 async function main() {
   const dataDir = await fs.mkdtemp(path.join(os.tmpdir(), "hack-code-browser-"));
-  const server = createServer({ appOrigin: "http://localhost:4173", dataDir,
+  const sessions = new Map([["browser-session", { id: "browser-session",
+    user: { id: "browser-user", name: "Browser User" }, expiresAt: Date.now() + 600000 }]]);
+  const config = buildConfig({ appOrigin: "http://localhost:4173", dataDir,
     sessionSecret: "browser-test-only", nodeEnv: "test" });
+  const server = createServer({ config, sessions });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  config.appOrigin = `http://127.0.0.1:${server.address().port}`;
   let browser;
   try {
     browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "msedge", headless: true });
@@ -30,6 +34,15 @@ async function main() {
       await page.screenshot({ path: path.join(process.env.SCREENSHOT_DIR, "landing.png"), fullPage: true });
     }
     await page.goto(origin + "/editor/");
+    assert.equal(page.url(), origin + "/");
+    await page.locator("[data-editor-link]").first().waitFor();
+    assert.match(await page.locator("[data-editor-link]").first().getAttribute("href"), /auth\/hackclub/);
+    await page.context().addCookies([{ name: "hack_code_session", value: "browser-session", url: origin }]);
+    await page.goto(origin);
+    await page.locator('[data-editor-link][href="/editor/"]').first().waitFor();
+    const projectCreated = page.waitForResponse((response) => response.url().endsWith("/api/projects") && response.request().method() === "POST");
+    await page.goto(origin + "/editor/");
+    assert.equal((await projectCreated).status(), 201);
     await page.locator(".file-item").filter({ hasText: "main.js" }).click();
     assert.ok(await page.locator("#syntax-code .token.keyword").count());
     await page.locator("#code-editor").fill("const answer = 42;\n");
@@ -59,6 +72,7 @@ async function main() {
     await page.locator("#publish-dialog").waitFor({ state: "hidden" });
     assert.deepEqual(errors, []);
     const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await mobile.context().addCookies([{ name: "hack_code_session", value: "browser-session", url: origin }]);
     await mobile.goto(origin + "/editor/");
     await mobile.locator("#menu-button").click();
     await mobile.locator(".file-item").filter({ hasText: "main.js" }).click();
@@ -68,6 +82,11 @@ async function main() {
     assert.equal(await mobile.locator("#code-editor").isVisible(), true);
     assert.equal(await mobile.locator("#sidebar").evaluate((el) => el.classList.contains("open")), false);
     if (process.env.SCREENSHOT_DIR) await mobile.screenshot({ path: path.join(process.env.SCREENSHOT_DIR, "mobile-editor.png") });
+    await page.goto(origin);
+    await page.locator("#landing-sign-out").click();
+    await page.locator('[data-editor-link][href="/auth/hackclub"]').first().waitFor();
+    await page.goto(origin + "/editor/");
+    assert.equal(page.url(), origin + "/");
     console.log("Browser smoke checks passed.");
   } finally {
     if (browser) await browser.close();

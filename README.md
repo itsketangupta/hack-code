@@ -10,13 +10,13 @@ Use Node.js 20 or newer.
 npm start
 ```
 
-Open http://localhost:4173 for the landing page and http://localhost:4173/editor/ for the editor. The checked-in browser assets work without installing build dependencies. For development, run `npm ci` and `npm run build` to regenerate the language assets.
+Open http://localhost:4173 for the landing page. Sign in with Hack Club to open the editor. Signed-out visitors opening the editor URL return to the landing page. The checked-in browser assets work without installing build dependencies. For development, run `npm ci` and `npm run build` to regenerate the language assets.
 
 ## Editing and publishing
 
 - Create, rename, delete, import, and download files and folders. Folder imports preserve paths and support text and binary files.
 - The language catalog contains 596 language and file-format entries. Common languages use a small Prism bundle. Additional TextMate grammars load only when needed. The JavaScript regex engine can fall back to plain text for unsupported grammar patterns. Very large files also use plain text to keep editing responsive.
-- Guest projects are saved in browser storage. Signed-in projects sync to the server across devices. Export a `.hackcode.json` backup to transfer a guest project.
+- Signed-in projects sync to the server across devices. Export a `.hackcode.json` backup to transfer a project.
 - Publish a file, folder, or project to an existing GitHub branch. The dialog accepts a GitHub token with repository contents access for that request. Published paths remain relative to the project, optionally under a destination folder. Existing files at those paths are updated, and other repository files are preserved. Empty folders cannot be represented in Git.
 - The editor does not execute code. Cloud projects allow 500 files, 600 KiB per file, and 3 MiB total.
 

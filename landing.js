@@ -33,6 +33,20 @@ toggle.addEventListener("click", () => {
 });
 renderLanguages();
 
+fetch("/api/me").then((response) => response.json()).then(({ user }) => {
+  if (!user) return;
+  document.querySelectorAll("[data-editor-link]").forEach((link) => {
+    link.href = "/editor/";
+    link.firstChild.textContent = link.dataset.signedInLabel + " ";
+  });
+  document.querySelector("#landing-sign-out").hidden = false;
+}).catch(() => {});
+
+document.querySelector("#landing-sign-out").addEventListener("click", async () => {
+  const response = await fetch("/auth/logout", { method: "POST" }).catch(() => null);
+  if (response?.ok) location.replace("/");
+});
+
 fetch("/api/downloads").then((response) => response.json()).then(({ downloads }) => {
   document.querySelectorAll(".download-link").forEach((link) => {
     const url = downloads[link.dataset.platform];

@@ -20,6 +20,9 @@ a:focus-visible { outline: 2px solid var(--red); outline-offset: 4px; }
 .brand strong { font-weight: 750; }
 .byline { margin-left: 4px; padding-left: 12px; border-left: 1px solid #36373d; color: #a4a4ac; font-size: 10px; letter-spacing: 0; }
 .site-nav { display: flex; align-items: center; gap: 27px; color: #a9a9b1; font-size: 12px; }
+.sign-out { border: 0; background: transparent; color: #a9a9b1; font: inherit; cursor: pointer; }
+.sign-out[hidden] { display: none; }
+.sign-out:hover { color: white; }
 .site-nav > a:not(.nav-cta):hover, .site-footer a:hover { color: white; }
 .site-nav .sign-in { margin-left: 8px; }
 .nav-cta { min-height: 36px; display: inline-flex; align-items: center; gap: 11px; border: 1px solid #42434a; border-radius: 8px; background: #1c1d21; padding: 0 13px; color: #f0f0f2; font-size: 11px; }

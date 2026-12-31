@@ -896,10 +896,10 @@ Your project is saved on this device. Export a backup to move it.
       sessionUser = backendInfo.user;
       updateAccountButton();
       if (!sessionUser) {
-        backendMode = false;
-        activeProjectId = null;
-        setTrackingStatus(false);
+        location.replace("/");
+        return;
       } else {
+        document.body.classList.remove("awaiting-account");
         backendMode = true;
         const { projects } = await apiRequest("/api/projects");
         if (projects.length) {
@@ -917,6 +917,10 @@ Your project is saved on this device. Export a backup to move it.
       }
       if (backendInfo.notice) showToast(backendInfo.notice);
     } catch (error) {
+      if (!sessionUser) {
+        location.replace("/");
+        return;
+      }
       backendMode = false;
       sessionUser = null;
       activeProjectId = null;
@@ -939,7 +943,7 @@ Your project is saved on this device. Export a backup to move it.
       commitEditor();
       await flushBackendSave();
       await apiRequest("/auth/logout", { method: "POST" });
-      location.reload();
+      location.replace("/");
     } catch (error) {
       showToast(`Couldn't sign out: ${error.message}`);
     }

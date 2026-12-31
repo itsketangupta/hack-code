@@ -27,6 +27,7 @@ const STATIC_FILES = new Map([
   ["/syntax/compat.js", ["syntax/compat.js", "text/javascript; charset=utf-8"]],
   ["/syntax/manifest.json", ["syntax/manifest.json", "application/json; charset=utf-8"]],
   ["/styles.css", ["styles.css", "text/css; charset=utf-8"]],
+  ["/error-page.css", ["error-page.css", "text/css; charset=utf-8"]],
   ["/workspace.css", ["workspace.css", "text/css; charset=utf-8"]],
   ["/workspace-ui.js", ["workspace-ui.js", "text/javascript; charset=utf-8"]],
   ["/manifest.json", ["manifest.json", "application/manifest+json; charset=utf-8"]],
@@ -149,7 +150,24 @@ function sendJson(res, status, value) {
 function sendHtml(res, status, title, message, config) {
   const safeTitle = escapeHtml(title);
   const safeMessage = escapeHtml(message);
-  const body = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safeTitle}</title><body style="margin:0;background:#111214;color:#e8e8ea;font:16px system-ui;min-height:100vh;display:grid;place-items:center"><main style="max-width:560px;padding:32px"><div style="color:#ec3750;font-weight:700">HACK CODE</div><h1>${safeTitle}</h1><p style="color:#b6b6bf;line-height:1.6">${safeMessage}</p><p><a style="color:#ec3750" href="${escapeHtml(config.appOrigin)}/">Return to Hack Code</a></p></main></body></html>`;
+  const body = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${safeTitle} · Hack Code</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/error-page.css">
+</head>
+<body>
+  <main class="error-card">
+    <div class="error-brand"><img src="/icon.svg" alt=""> Hack Code</div>
+    <h1>${safeTitle}</h1>
+    <p>${safeMessage}</p>
+    <a href="${escapeHtml(config.appOrigin)}/">Return to Hack Code</a>
+  </main>
+</body>
+</html>`;
   res.writeHead(status, { "Content-Type": "text/html; charset=utf-8", "Content-Length": Buffer.byteLength(body), "Cache-Control": "no-store" });
   res.end(body);
 }

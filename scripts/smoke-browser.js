@@ -86,8 +86,10 @@ async function main() {
     await page.keyboard.press("ControlOrMeta+Home");
     for (let index = 0; index < 8; index++) await page.keyboard.press("ArrowRight");
     await page.keyboard.press("F12");
-    await page.locator(".quick-result").filter({ hasText: "main.js:1" }).first().waitFor();
-    await page.keyboard.press("Enter");
+    await page.waitForFunction(() => {
+      const editor = document.querySelector("#code-editor");
+      return editor.selectionStart < editor.selectionEnd && editor.value.slice(editor.selectionStart, editor.selectionEnd) === "value";
+    });
     await page.locator("#activity-settings").click();
     await page.locator("#setting-indent").selectOption("4");
     assert.equal(await page.locator("#editor-wrap.indent-4").count(), 1);
